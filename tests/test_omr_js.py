@@ -18,11 +18,15 @@ from tests.test_omr import blank_sheet, fill, fill_answers, simulate_photo  # no
 
 
 def _node_playwright():
-    if not shutil.which("node"):
+    node, npm = shutil.which("node"), shutil.which("npm")     # trên Windows: npm.cmd
+    if not node:
         return None
-    root = subprocess.run(["npm", "root", "-g"], capture_output=True, text=True).stdout.strip() if shutil.which("npm") else ""
-    env = dict(os.environ, NODE_PATH=root)
-    ok = subprocess.run(["node", "-e", "require('playwright')"], env=env, capture_output=True).returncode == 0
+    try:
+        root = subprocess.run([npm, "root", "-g"], capture_output=True, text=True).stdout.strip() if npm else ""
+        env = dict(os.environ, NODE_PATH=root)
+        ok = subprocess.run([node, "-e", "require('playwright')"], env=env, capture_output=True).returncode == 0
+    except OSError:
+        return None
     return env if ok else None
 
 
