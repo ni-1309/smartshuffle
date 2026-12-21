@@ -12,5 +12,9 @@ services:
     envVars:
       - key: SS_SECRET_KEY
         generateValue: true
+      - key: SS_SCHOOL_NAME
+        value: "Trường THPT ..."
       - key: SS_REGISTRATION
-        value: open
+        value: invite
+      - key: SS_INVITE_CODE
+        sync: false          # nhập mã mời khi tạo dịch vụ

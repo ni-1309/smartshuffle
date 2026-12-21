@@ -19,37 +19,35 @@
 </header>
 
 <main>
-  <button class="btn full hidden" id="installBtn">⬇ Cài ứng dụng lên màn hình chính</button>
-  <div class="msg warn hidden" id="iosHint">iPhone: bấm nút <b>Chia sẻ</b> ⬆ rồi chọn <b>“Thêm vào MH chính”</b> để cài ứng dụng chấm bài.</div>
+  <button class="btn full hidden" id="installBtn">Cài ứng dụng</button>
+  <div class="msg hidden" id="iosHint">Để cài: <b>Chia sẻ</b> → <b>Thêm vào MH chính</b></div>
   <!-- ======== CHẤM ======== -->
   <section id="v-cham">
     <div class="card">
       <label>Bộ đề</label>
       <select id="exam"></select>
       <div id="examHint" class="hint"></div>
-      <details class="adv"><summary>Mã đề thủ công</summary>
-        <input id="forceCode" inputmode="numeric" placeholder="Để trống = tự đọc trên phiếu">
+      <details class="adv"><summary>Nhập mã đề</summary>
+        <input id="forceCode" inputmode="numeric" placeholder="Tự nhận dạng">
       </details>
     </div>
-    <label class="big-btn" id="camBtn">📷 Chụp phiếu
+    <label class="big-btn" id="camBtn">Chụp phiếu
       <input type="file" id="cam" accept="image/*" capture="environment">
     </label>
-    <label class="btn ghost full">🖼️ Chọn ảnh có sẵn (nhiều ảnh)
+    <label class="btn ghost full">Chọn ảnh
       <input type="file" id="pick" accept="image/*" multiple>
     </label>
-    <div id="busy" class="hidden card center">⏳ Đang nhận dạng…</div>
+    <div id="busy" class="hidden card center">Đang nhận dạng…</div>
     <div id="out"></div>
   </section>
 
   <!-- ======== BỘ ĐỀ ======== -->
   <section id="v-de" class="hidden">
     <div class="card">
-      <h3>Lấy đáp án</h3>
-      <button class="btn full" id="syncExams">⟳ Tải đáp án từ tài khoản</button>
-      <label class="btn ghost full">📄 Nhập file đáp án (.json)
+      <button class="btn full" id="syncExams">Cập nhật bộ đề</button>
+      <label class="btn ghost full">Nhập tệp đáp án
         <input type="file" id="importKey" accept=".json,application/json">
       </label>
-      <p class="hint">Hoặc tải “File đáp án cho điện thoại” ở mục Bộ đề trên web/máy tính rồi gửi sang điện thoại (Zalo, email…).</p>
     </div>
     <div id="examList"></div>
   </section>
@@ -60,8 +58,8 @@
       <label>Bộ đề</label>
       <select id="rexam"></select>
       <div class="row">
-        <button class="btn" id="sendResults">⇪ Gửi kết quả lên</button>
-        <button class="btn ghost" id="exportCsv">⬇ Xuất Excel (CSV)</button>
+        <button class="btn" id="sendResults">Gửi kết quả</button>
+        <button class="btn ghost" id="exportCsv">Xuất CSV</button>
       </div>
     </div>
     <div id="stats"></div>
@@ -71,25 +69,17 @@
   <!-- ======== KẾT NỐI ======== -->
   <section id="v-kn" class="hidden">
     <div class="card">
-      <h3>Kết nối tài khoản SmartShuffle</h3>
-      <p class="hint">Trên trang web SmartShuffle (hoặc phần mềm trên máy tính), mở mục <b>“📱 Điện thoại”</b> để xem địa chỉ và mã kết nối.
-        Có thể dán cả đường dẫn ghép nối vào ô địa chỉ. Chỉ cần mạng khi tải đáp án và gửi kết quả – chấm bài không cần mạng.</p>
-      <label>Địa chỉ trang web / máy tính</label>
+      <h3>Kết nối</h3>
+      <label>Địa chỉ</label>
       <input id="server" inputmode="url" autocapitalize="off" placeholder="https://smartshuffle.truong.edu.vn">
       <label>Mã kết nối</label>
-      <input id="pin" autocapitalize="characters" maxlength="8" placeholder="VD: K7M2QX9A">
-      <button class="btn full" id="saveConn">Lưu & kiểm tra kết nối</button>
+      <input id="pin" autocapitalize="characters" maxlength="8" >
+      <button class="btn full" id="saveConn">Kết nối</button>
       <div id="connMsg"></div>
     </div>
     <div class="card">
-      <h3>Lưu ý khi chụp</h3>
-      <ul class="hint">
-        <li>Đặt phiếu trên mặt phẳng, đủ sáng, tránh bóng tay/điện thoại đè lên phiếu.</li>
-        <li>Chụp thẳng, lọt cả 4 ô vuông đen ở 4 góc; phiếu chiếm gần hết khung hình.</li>
-        <li>Ứng dụng nhận dạng ngay trên điện thoại – không cần mạng khi chấm.</li>
-      </ul>
-      <p class="hint" id="ver"></p>
-      <button class="btn danger full" id="wipe">Xóa toàn bộ dữ liệu trên điện thoại</button>
+      <button class="btn danger full" id="wipe">Xóa dữ liệu trên máy</button>
+      <p class="hint center" id="ver"></p>
     </div>
   </section>
 </main>
@@ -98,7 +88,7 @@
   <button data-v="cham" class="on"><i>📷</i>Chấm</button>
   <button data-v="de"><i>📚</i>Bộ đề</button>
   <button data-v="kq"><i>📊</i>Kết quả</button>
-  <button data-v="kn"><i>⚙️</i>Kết nối</button>
+  <button data-v="kn"><i>⚙️</i>Cài đặt</button>
 </nav>
 
 <script src="layout.js"></script>

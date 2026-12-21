@@ -79,7 +79,7 @@
     store.set("conn", conn);
     $("#server").value = s;
     $("#connMsg").innerHTML = `<div class="msg">Đang kiểm tra…</div>`;
-    try { await checkConn(false); $("#connMsg").innerHTML = `<div class="msg ok">Kết nối thành công. Đã tải ${Object.keys(exams).length} bộ đề.</div>`; fillExamSelects(); }
+    try { await checkConn(false); $("#connMsg").innerHTML = `<div class="msg ok">Đã kết nối · ${Object.keys(exams).length} bộ đề</div>`; fillExamSelects(); }
     catch (e) { $("#connMsg").innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
   };
 
@@ -98,7 +98,7 @@
       const cur = sel.value; sel.innerHTML = opts || `<option value="">— chưa có bộ đề —</option>`;
       if (cur && exams[cur]) sel.value = cur; else if (store.get("lastExam") && exams[store.get("lastExam")]) sel.value = store.get("lastExam");
     }
-    $("#examHint").innerHTML = list.length ? "" : `Chưa có đáp án. Vào tab <b>📚 Bộ đề</b> để tải từ máy tính hoặc nhập file.`;
+    $("#examHint").innerHTML = list.length ? "" : `Chưa có bộ đề. Vào mục <b>Bộ đề</b> để cập nhật.`;
   }
   $("#exam").onchange = () => store.set("lastExam", $("#exam").value);
   $("#syncExams").onclick = async () => {
@@ -118,7 +118,7 @@
   };
   function renderExams() {
     const list = Object.values(exams);
-    $("#examList").innerHTML = `<div class="card"><h3>Bộ đề trên điện thoại (${list.length})</h3>` +
+    $("#examList").innerHTML = `<div class="card"><h3>Bộ đề (${list.length})</h3>` +
       (list.map(e => `<div class="item"><div><b>${esc(e.title)}</b><div class="sub">${esc(e.subject.name)} · mã đề ${e.versions.map(v => v.code).join(", ")}
         · ${(results[e.id] || []).length} bài đã chấm</div></div><button class="btn danger" data-del="${esc(e.id)}">Xóa</button></div>`).join("") || `<p class="hint">Chưa có.</p>`) + `</div>`;
     document.querySelectorAll("[data-del]").forEach(b => (b.onclick = () => {

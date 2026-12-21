@@ -106,15 +106,14 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm run android:init
-      - name: Dựng APK và gói Google Play (AAB)
+      - name: Dựng APK
         working-directory: mobile-android/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug assembleRelease bundleRelease --no-daemon
+          ./gradlew assembleDebug assembleRelease --no-daemon
           mkdir -p ../../apk
           if [ "$SIGNED" = 1 ]; then
             cp app/build/outputs/apk/release/app-release.apk ../../apk/SmartShuffle-ChamBai-1.2.0.apk
-            cp app/build/outputs/bundle/release/app-release.aab ../../apk/SmartShuffle-ChamBai-1.2.0.aab
           else
             echo "::warning::Chưa có khóa ký (ANDROID_KEYSTORE_BASE64) - phát hành APK bản debug"
             cp app/build/outputs/apk/debug/app-debug.apk ../../apk/SmartShuffle-ChamBai-1.2.0.apk

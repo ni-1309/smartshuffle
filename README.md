@@ -13,16 +13,15 @@
 | | 🌐 Trang web (nhiều giáo viên) | 💻 Phần mềm máy tính (Windows) | 📱 Ứng dụng chấm bài “SS Chấm bài” |
 |---|---|---|---|
 | Dùng để | Tạo đề, xáo đề, **in đề (PDF)**, tải Word, tải phiếu, xem kết quả, xuất Excel | Như bản web, chạy **không cần Internet** trên một máy | Chụp phiếu và chấm **ngay trên điện thoại, không cần mạng**; gửi kết quả về tài khoản/máy tính |
-| Cài đặt | Mở trang web, **đăng ký tài khoản** | `SmartShuffle-Setup.exe` (hoặc `SmartShuffle-Portable.zip`) | Android: `SmartShuffle-ChamBai.apk` · iPhone: mở bản web và “Thêm vào MH chính” |
+| Cài đặt | Mở trang web của trường, đăng ký bằng **mã mời** | `SmartShuffle-Setup.exe` (hoặc `SmartShuffle-Portable.zip`) | Quét QR trên web → “Cài ứng dụng” / “Thêm vào MH chính” |
 
-Mục **⬇ Tải ứng dụng** (ngay trang chủ và trong tài khoản) có **mã QR**: giáo viên quét bằng camera điện thoại để tải APK hoặc mở ứng dụng chấm bài – cài trong vài giây.
+Mục **Ứng dụng chấm bài** có **mã QR**: giáo viên quét bằng camera điện thoại để cài ứng dụng chấm bài, đã kết nối sẵn với tài khoản.
 Liên kết tải lấy từ bản phát hành mới nhất trên GitHub (`releases/latest/download/...`).
 
 ### Trang web
-1. Đăng ký bằng email + mật khẩu (mỗi giáo viên có kho đề và kết quả riêng, người khác không xem được).
-2. Tạo/xáo đề → tab **Bộ đề đã tạo**: tải Word, tải `.zip`, hoặc **In trực tiếp (PDF)** từng mã đề, đáp án, phiếu trả lời.
-3. Tab **📱 Điện thoại**: quét mã QR bằng điện thoại để ghép nối ứng dụng chấm bài với tài khoản (hoặc nhập địa chỉ trang + **mã kết nối** 8 ký tự).
-   Ứng dụng tải đáp án về, chấm offline, rồi bấm **Gửi kết quả lên** – điểm hiện trong tài khoản. Bấm “Đổi mã kết nối” nếu lộ mã.
+1. Đăng ký bằng email, mật khẩu và mã mời của trường (mỗi giáo viên có kho đề và kết quả riêng, người khác không xem được).
+2. **Xáo đề** → **Bộ đề**: mỗi mã đề có nút **Word** và **In** (PDF) cho đề và đáp án; bảng đáp án, phiếu trả lời; **Tải tất cả (.zip)**.
+3. **Ứng dụng chấm bài**: quét QR để cài app trên điện thoại (xem bên dưới). Nếu lộ mã kết nối: “Nhập thủ công” → “Đổi mã kết nối”.
 
 ### Phần mềm máy tính
 1. Chạy `SmartShuffle-Setup.exe` và bấm Next (cần quyền quản trị để tạo quy tắc tường lửa cho điện thoại kết nối qua Wi-Fi).
@@ -30,28 +29,22 @@ Liên kết tải lấy từ bản phát hành mới nhất trên GitHub (`relea
 3. Dữ liệu lưu trong `%LOCALAPPDATA%\SmartShuffle\data`, vẫn giữ lại khi gỡ cài đặt. Bản máy tính không cần đăng nhập; điện thoại kết nối bằng mã PIN 6 số, cùng Wi-Fi.
 4. Nút “In trực tiếp (PDF)” cần LibreOffice trên máy; nếu không có, mở file Word rồi in.
 
-### Ứng dụng điện thoại
-- **Khuyên dùng – cài từ trang web (Android & iPhone):** quét QR “App chấm bài – cài từ trang web” → chọn **Cài ứng dụng** (Android) hoặc **Chia sẻ → Thêm vào MH chính** (iPhone).
-  Không tải file, không cần cho phép nguồn lạ, tự cập nhật, chấm được khi không có mạng. Độ tin cậy dựa vào tên miền của trường (nên dùng HTTPS).
-- **Google Play:** khi ứng dụng đã lên cửa hàng, đặt biến `SS_PLAY_URL` – trang web tự hiện nút và mã QR Google Play.
-- **Cách khác – file APK:** dùng khi không cài được hai cách trên (Android sẽ hỏi cho phép nguồn lạ). Bản phát hành kèm `SHA256SUMS.txt` để đối chiếu.
-- Sau khi cài, quét QR ở tab **📱 Điện thoại** để ghép nối với tài khoản.
-- **Không có mạng:** vào “Bộ đề đã tạo” → “📱 File đáp án cho điện thoại”, gửi file sang điện thoại (Zalo, email…) rồi nhập ở tab **Bộ đề**.
+### Ứng dụng chấm bài trên điện thoại
+Ứng dụng được cài **từ chính trang web của trường** (ứng dụng web – PWA), không qua cửa hàng và không phải tải file:
+1. Trên web, mở mục **Ứng dụng chấm bài**, quét mã QR bằng camera điện thoại.
+2. Android: chọn **Cài ứng dụng**. iPhone: **Chia sẻ → Thêm vào MH chính**.
+3. Ứng dụng đã kết nối sẵn với tài khoản: cập nhật bộ đề, chụp phiếu chấm (không cần mạng), kết quả tự gửi về.
 
-## Đưa ứng dụng chấm bài lên Google Play
+Đây là cách đáng tin cậy nhất cho dùng nội bộ: ứng dụng nằm trên tên miền của trường, tự cập nhật, không cần cho phép “nguồn không rõ”.
+Yêu cầu: trang web chạy **HTTPS** (bắt buộc để điện thoại cài được ứng dụng web).
+Tệp APK vẫn có trong mục “Tệp cài Android (APK)” cho máy không cài được ứng dụng web.
 
-1. Đăng ký [Google Play Console](https://play.google.com/console) (phí 25 USD một lần). Tài khoản tổ chức (trường) cần số D-U-N-S;
-   tài khoản cá nhân mới phải thử nghiệm kín với ít nhất 12 người trong 14 ngày trước khi phát hành công khai.
-2. Tạo khóa ký **một lần duy nhất** và cất giữ cẩn thận (mất khóa thì không cập nhật được ứng dụng):
-   ```bash
-   keytool -genkeypair -keystore smartshuffle-release.jks -alias smartshuffle -keyalg RSA -keysize 4096 -validity 10000
-   base64 -w0 smartshuffle-release.jks > keystore.b64      # Windows: certutil -encode smartshuffle-release.jks keystore.b64
-   ```
-3. Trên GitHub: **Settings → Secrets and variables → Actions → New repository secret**, thêm
-   `ANDROID_KEYSTORE_BASE64` (nội dung file keystore.b64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`smartshuffle`), `ANDROID_KEY_PASSWORD`.
-4. Từ lần dựng sau, workflow tạo APK đã ký chính thức và file **`SmartShuffle-ChamBai-*.aab`** – tải file .aab lên Play Console (mã ứng dụng `vn.smartshuffle.chambai`).
-   Mỗi lần cập nhật lên Play cần tăng số phiên bản trong `mobile-android/package.json`.
-5. Khi ứng dụng được duyệt, đặt `SS_PLAY_URL=https://play.google.com/store/apps/details?id=vn.smartshuffle.chambai` cho trang web.
+## Ký tệp APK (tùy chọn)
+
+Mặc định APK là bản “debug”. Muốn ký bằng khóa riêng của trường, tạo khóa một lần
+(`keytool -genkeypair -keystore smartshuffle.jks -alias smartshuffle -keyalg RSA -keysize 4096 -validity 10000`),
+rồi thêm vào GitHub (**Settings → Secrets and variables → Actions**): `ANDROID_KEYSTORE_BASE64` (nội dung `base64 -w0 smartshuffle.jks`),
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Giữ kỹ khóa – mất khóa thì không cập nhật đè được ứng dụng.
 
 ## Đưa trang web lên mạng
 
@@ -67,10 +60,10 @@ Biến môi trường:
 | Biến | Ý nghĩa |
 |---|---|
 | `SMARTSHUFFLE_DATA` | Thư mục dữ liệu (tài khoản, đề, kết quả). Docker: `/data` |
+| `SS_SCHOOL_NAME` | Tên trường hiện trên trang đăng nhập và tự điền vào đề |
 | `SS_PUBLIC_URL` | Địa chỉ công khai, ví dụ `https://smartshuffle.truong.edu.vn` (dùng cho mã QR) |
 | `SS_SECRET_KEY` | Khóa ký phiên đăng nhập (mặc định tự tạo trong `data/secret.key`) |
-| `SS_REGISTRATION` | `open` (ai cũng đăng ký), `invite` (cần `SS_INVITE_CODE`), `closed` |
-| `SS_PLAY_URL` | Liên kết Google Play của ứng dụng chấm bài (để trống thì không hiện) |
+| `SS_REGISTRATION` | `invite` (khuyên dùng – cần mã mời `SS_INVITE_CODE`), `open`, `closed` |
 | `SS_APK_URL`, `SS_EXE_URL`, `SS_PORTABLE_URL` | Đổi liên kết tải ứng dụng (mặc định: bản phát hành mới nhất trên GitHub) |
 
 ### Chạy từ mã nguồn
@@ -179,7 +172,7 @@ Chạy kiểm thử: `python -m pytest -q tests`
 
 - Công thức MathType (đối tượng OLE) vẫn được sao chép nguyên vẹn, nhưng nên dùng Equation của Word để hiển thị tốt nhất.
 - Chỉ chấm được phiếu trả lời do SmartShuffle in ra (có 4 ô định vị); không chấm phiếu theo mẫu khác.
-- Khi chưa thêm khóa ký vào GitHub Secrets, APK là bản “debug” (khóa thử nghiệm); xem mục Google Play ở trên.
+- Khi chưa thêm khóa ký vào GitHub Secrets, APK là bản “debug” (khóa thử nghiệm).
 - File .exe chưa được ký số, nên Windows SmartScreen có thể cảnh báo lần đầu (“More info” → “Run anyway”).
 - Với bản máy tính, ứng dụng web trên iPhone cần cùng Wi-Fi với máy tính khi mở. Với trang web công khai thì không cần.
 - Trang web chưa có chức năng “quên mật khẩu” qua email; quản trị viên có thể xóa tài khoản trong `data/smartshuffle.db`.
