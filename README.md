@@ -8,6 +8,20 @@
    Giữ nguyên công thức (Equation), hình ảnh, bảng và định dạng chữ của đề gốc.
 3. **Phiếu trả lời** khổ A4 (PDF) và **chấm bài bằng ảnh chụp điện thoại**: tự nắn phối cảnh, tự xoay ảnh, đọc số báo danh, mã đề và cả 3 phần, tính điểm theo quy chế, xuất Excel.
 
+## Mẫu đề & phiếu tô
+
+Phiếu tô theo cấu trúc phiếu trả lời trắc nghiệm thi tốt nghiệp THPT (3 phần), chọn linh hoạt theo **hình thức kiểm tra**:
+
+| Hình thức | SBD | Mã đề | Thông tin trên phiếu | Cấu trúc mặc định |
+|---|---|---|---|---|
+| Thi tốt nghiệp THPT | 8 số | 4 số | Điểm thi, phòng thi, họ tên, ngày sinh, chữ ký thí sinh, môn thi, ngày thi, chữ ký 2 CBCT | Phiếu chung 40-8-6 (hoặc theo môn) |
+| Cuối kì / Giữa kì | 6 số | 3 số | Họ tên, lớp, phòng, môn, ngày, chữ ký học sinh và 2 giám thị | Theo cấu trúc đề tốt nghiệp của môn |
+| Thường xuyên | 6 số | 3 số | Họ tên, lớp, môn, ngày | Khoảng một nửa cấu trúc của môn |
+
+- Bật/tắt từng phần và chọn số câu: Phần I tối đa 40, Phần II tối đa 8, Phần III tối đa 6 (chỉ Phần I, 2 phần hoặc cả 3 phần). SBD 6/8 số, mã đề 3/4 số chọn được độc lập.
+- Dải ô vuông nhỏ ở mép dưới phiếu là **mã mẫu phiếu**: máy chấm trên web và ứng dụng điện thoại tự nhận số câu, số chữ số SBD và mã đề, nên mọi mẫu đều chấm đúng. Mã đề 4 số và 3 số được coi là một (0101 = 101).
+- Kèm **khung đề Word** cho từng môn với đúng số câu đã chọn, soạn xong tải lên mục Xáo đề.
+
 ## Ba cách dùng
 
 | | 🌐 Trang web (nhiều giáo viên) | 💻 Phần mềm máy tính (Windows) | 📱 Ứng dụng chấm bài “SS Chấm bài” |
@@ -34,6 +48,17 @@ Liên kết tải lấy từ bản phát hành mới nhất trên GitHub (`relea
 1. Trên web, mở mục **Ứng dụng chấm bài**, quét mã QR bằng camera điện thoại.
 2. Android: chọn **Cài ứng dụng**. iPhone: **Chia sẻ → Thêm vào MH chính**.
 3. Ứng dụng đã kết nối sẵn với tài khoản: cập nhật bộ đề, chụp phiếu chấm (không cần mạng), kết quả tự gửi về.
+
+Ứng dụng gồm 6 chức năng trên màn hình chính:
+
+| Chức năng | Nội dung |
+|---|---|
+| Cấu hình bài thi | Tạo bài thi trên máy (chọn hình thức, môn – tự điền cấu trúc đề tốt nghiệp của môn; bật/tắt từng phần, số câu, điểm mỗi câu, điểm Phần II theo số ý đúng, danh sách mã đề) hoặc tải bộ đề đã xáo từ web |
+| Nhập đáp án | Bấm chọn A–D, Đ/S, nhập Phần III cho từng mã đề; hoặc nhập từ **Excel (.xlsx)/CSV** dạng `Mã đề \| I.1 … \| II.1 … \| III.1 …` (đúng như `Bang_dap_an.xlsx` của web); có tệp mẫu |
+| Chấm bài | Chụp hoặc chọn nhiều ảnh, chấm ngay không cần mạng; cảnh báo khi phiếu có ít câu hơn đề hoặc đáp án chưa đủ |
+| Bài đã chấm | Danh sách theo SBD kèm ảnh thu nhỏ; xem lại ảnh đã chấm và từng câu đúng/sai |
+| Kết quả | Điểm trung bình, cao/thấp nhất, tỉ lệ đạt, phổ điểm, tỉ lệ làm đúng từng câu; xuất Excel (CSV), gửi về web |
+| Cài đặt | Kết nối tài khoản, tự gửi kết quả, lưu ảnh, xóa dữ liệu |
 
 Đây là cách đáng tin cậy nhất cho dùng nội bộ: ứng dụng nằm trên tên miền của trường, tự cập nhật, không cần cho phép “nguồn không rõ”.
 Yêu cầu: trang web chạy **HTTPS** (bắt buộc để điện thoại cài được ứng dụng web).
@@ -80,13 +105,13 @@ uvicorn app:app --port 8000                # bản web nhiều giáo viên
 - `SmartShuffle-ChamBai-*.apk`: dựng bằng Capacitor + Gradle.
 - Docker image bản web: dựng, chạy thử (đăng ký, xáo đề, chấm, in PDF) rồi đẩy lên `ghcr.io`.
 
-Tải các file ở tab **Actions** → lần chạy → **Artifacts**. Khi tạo tag `v*` (ví dụ `v1.2.0`), workflow tự tạo bản phát hành (Release) với tên file cố định `SmartShuffle-Setup.exe`, `SmartShuffle-Portable.zip`, `SmartShuffle-ChamBai.apk` – đây là các file mà mã QR trên trang web trỏ tới.
+Tải các file ở tab **Actions** → lần chạy → **Artifacts**. Khi tạo tag `v*` (ví dụ `v1.3.0`), workflow tự tạo bản phát hành (Release) với tên file cố định `SmartShuffle-Setup.exe`, `SmartShuffle-Portable.zip`, `SmartShuffle-ChamBai.apk` – đây là các file mà mã QR trên trang web trỏ tới.
 
 **Thủ công trên Windows:**
 ```bat
 pip install -r requirements.txt pyinstaller
 pyinstaller --noconfirm packaging\smartshuffle.spec
-"C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=1.2.0 packaging\installer.nsi
+"C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=1.3.0 packaging\installer.nsi
 ```
 **APK thủ công** (cần Node 24, JDK 21, Android SDK): `cd mobile-android && npm install && npm run android:init && cd android && gradlew assembleDebug`.
 
@@ -94,8 +119,8 @@ pyinstaller --noconfirm packaging\smartshuffle.spec
 
 1. **Xáo đề**: chọn môn → tải file Word đề gốc → kiểm tra bảng nhận dạng (số câu, đáp án, cảnh báo) → nhập thông tin đề và số mã đề → bấm **Xáo đề & xuất file Word**.
    Bạn nhận được `TronDe.zip` gồm: `De_101.docx`, `De_101_DapAn_LoiGiai.docx`, …, `Bang_dap_an.docx`, `Bang_dap_an.xlsx` (kèm bảng đối chiếu với câu gốc) và `Phieu_tra_loi.pdf`.
-2. **In phiếu trả lời** (tab ②): in đúng tỉ lệ 100%, không co giãn.
-3. **Chấm bài** (tab ③): chọn bộ đề rồi chụp phiếu. Mã đề được đọc tự động trên phiếu. Trên ảnh kết quả, màu xanh lá là câu đúng, màu đỏ là câu sai, viền xanh dương chỉ đáp án đúng. Có thể xuất bảng điểm ra Excel.
+2. **In phiếu trả lời** (mục Mẫu đề & phiếu, hoặc phiếu kèm bộ đề): in đúng tỉ lệ 100%, không co giãn.
+3. **Chấm bài**: chọn bộ đề rồi chụp phiếu. Mã đề được đọc tự động trên phiếu. Trên ảnh kết quả, màu xanh lá là câu đúng, màu đỏ là câu sai, viền xanh dương chỉ đáp án đúng. Có thể xuất bảng điểm ra Excel.
 
 ## Cấu trúc đề & thang điểm (đã cài sẵn)
 
@@ -148,7 +173,7 @@ desktop.py                 Điểm vào ứng dụng máy tính (.exe)
 app.py                     Web API (FastAPI); chế độ web (tài khoản) / máy tính (PIN)
 static/index.html          Giao diện: trang chủ, đăng nhập, xáo đề, in, tải ứng dụng (QR)
 Dockerfile, render.yaml    Triển khai bản web
-mobile/                    Ứng dụng điện thoại (chấm offline bằng JavaScript: omr.js)
+mobile/                    Ứng dụng điện thoại: app.js (6 chức năng), omr.js (nhận dạng), layout.js (bố cục phiếu)
 mobile-android/            Vỏ Capacitor để dựng APK Android
 packaging/                 PyInstaller spec, bộ cài NSIS, biểu tượng
 .github/workflows/         Dựng .exe và .apk tự động
@@ -163,7 +188,8 @@ smartshuffle/grading.py    Tính điểm
 smartshuffle/service.py    Kho riêng từng giáo viên, sinh file, in PDF, chấm bài, Excel
 smartshuffle/accounts.py   Tài khoản giáo viên (SQLite, mật khẩu băm scrypt), phiên đăng nhập
 tests/                     Kiểm thử (ảnh mô phỏng chụp nghiêng, đổ bóng, xoay)
-tools/                     Tạo đề mẫu, sinh layout cho điện thoại, kiểm thử bản đóng gói
+smartshuffle/templates.py  Khung đề Word theo môn và số câu
+tools/                     Tạo đề mẫu, kiểm thử bản đóng gói
 ```
 
 Chạy kiểm thử: `python -m pytest -q tests`
@@ -171,7 +197,7 @@ Chạy kiểm thử: `python -m pytest -q tests`
 ## Giới hạn hiện tại
 
 - Công thức MathType (đối tượng OLE) vẫn được sao chép nguyên vẹn, nhưng nên dùng Equation của Word để hiển thị tốt nhất.
-- Chỉ chấm được phiếu trả lời do SmartShuffle in ra (có 4 ô định vị); không chấm phiếu theo mẫu khác.
+- Chỉ chấm được phiếu trả lời do SmartShuffle in ra (có 4 ô định vị và dải mã mẫu); không chấm phiếu in theo mẫu khác.
 - Khi chưa thêm khóa ký vào GitHub Secrets, APK là bản “debug” (khóa thử nghiệm).
 - File .exe chưa được ký số, nên Windows SmartScreen có thể cảnh báo lần đầu (“More info” → “Run anyway”).
 - Với bản máy tính, ứng dụng web trên iPhone cần cùng Wi-Fi với máy tính khi mở. Với trang web công khai thì không cần.

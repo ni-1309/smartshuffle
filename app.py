@@ -31,7 +31,7 @@ from smartshuffle.structure import SUBJECTS
 from smartshuffle.writer import ExamInfo
 
 BASE = resource_dir()
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 
 def _mode() -> str:

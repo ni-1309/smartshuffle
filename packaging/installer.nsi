@@ -1,9 +1,9 @@
 ; Bộ cài Windows cho SmartShuffle (NSIS 3, Unicode).
-;   makensis /DVERSION=1.2.0 packaging/installer.nsi
+;   makensis /DVERSION=1.3.0 packaging/installer.nsi
 ; Đầu vào: dist/SmartShuffle (kết quả PyInstaller). Đầu ra: dist/SmartShuffle-Setup-<VERSION>.exe
 Unicode true
 !ifndef VERSION
-  !define VERSION "1.2.0"
+  !define VERSION "1.3.0"
 !endif
 !define APPNAME "SmartShuffle"
 !define DESC "Xáo đề thông minh & chấm trắc nghiệm"

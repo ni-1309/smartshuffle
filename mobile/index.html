@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1f5fad">
+<meta name="theme-color" content="#174a8a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SS Chấm bài">
 <link rel="manifest" href="manifest.webmanifest">
@@ -13,84 +13,153 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<header>
-  <div><b>SmartShuffle</b> <span>Chấm bài</span></div>
-  <div id="conn" class="conn off" title="Trạng thái kết nối">● Chưa kết nối</div>
+<header id="bar" class="hidden">
+  <button id="back" aria-label="Quay lại"><i data-ic="back" data-size="24"></i></button>
+  <h1 id="barTitle"></h1>
 </header>
 
 <main>
-  <button class="btn full hidden" id="installBtn">Cài ứng dụng</button>
-  <div class="msg hidden" id="iosHint">Để cài: <b>Chia sẻ</b> → <b>Thêm vào MH chính</b></div>
-  <!-- ======== CHẤM ======== -->
-  <section id="v-cham">
-    <div class="card">
-      <label>Bộ đề</label>
-      <select id="exam"></select>
-      <div id="examHint" class="hint"></div>
-      <details class="adv"><summary>Nhập mã đề</summary>
-        <input id="forceCode" inputmode="numeric" placeholder="Tự nhận dạng">
-      </details>
+  <!-- ======== TRANG CHÍNH ======== -->
+  <section id="v-home">
+    <div class="hero">
+      <div class="hero-top">
+        <div class="brand"><div class="logo">SS</div><div><b>SmartShuffle</b><span>Chấm bài trắc nghiệm</span></div></div>
+        <div id="conn" class="conn">Ngoại tuyến</div>
+      </div>
+      <div class="cur" id="curCard"></div>
     </div>
-    <label class="big-btn" id="camBtn">Chụp phiếu
-      <input type="file" id="cam" accept="image/*" capture="environment">
-    </label>
-    <label class="btn ghost full">Chọn ảnh
-      <input type="file" id="pick" accept="image/*" multiple>
-    </label>
-    <div id="busy" class="hidden card center">Đang nhận dạng…</div>
+    <button class="btn full hidden" id="installBtn"><i data-ic="download"></i>Cài ứng dụng</button>
+    <div class="msg info hidden" id="iosHint">Để cài: <b>Chia sẻ</b> → <b>Thêm vào MH chính</b></div>
+    <div class="tiles">
+      <button class="tile" data-go="cfg" style="--c:#6d28d9;--c2:#a855f7"><span class="ti"><i data-ic="sliders" data-size="24"></i></span><b>Cấu hình bài thi</b><small>Số câu, điểm, mã đề</small></button>
+      <button class="tile" data-go="key" style="--c:#0e7490;--c2:#22b8cf"><span class="ti"><i data-ic="key" data-size="24"></i></span><b>Nhập đáp án</b><small>Thủ công hoặc Excel</small></button>
+      <button class="tile" data-go="grade" style="--c:#15803d;--c2:#22c55e"><span class="ti"><i data-ic="camera" data-size="24"></i></span><b>Chấm bài</b><small>Chụp phiếu là có điểm</small></button>
+      <button class="tile" data-go="graded" style="--c:#c2410c;--c2:#fb923c"><span class="ti"><i data-ic="image" data-size="24"></i></span><b>Bài đã chấm</b><small id="tGraded">Xem lại từng phiếu</small></button>
+      <button class="tile" data-go="kq" style="--c:#1d4ed8;--c2:#60a5fa"><span class="ti"><i data-ic="chart" data-size="24"></i></span><b>Kết quả</b><small>Thống kê, xuất Excel</small></button>
+      <button class="tile" data-go="set" style="--c:#334155;--c2:#64748b"><span class="ti"><i data-ic="sync" data-size="24"></i></span><b>Cài đặt</b><small>Kết nối, dữ liệu</small></button>
+    </div>
+  </section>
+
+  <!-- ======== CẤU HÌNH BÀI THI – danh sách ======== -->
+  <section id="v-cfg" class="hidden">
+    <div class="row2">
+      <button class="btn" id="newExam"><i data-ic="plus"></i>Bài thi mới</button>
+      <button class="btn ghost" id="syncExams"><i data-ic="sync"></i>Tải từ web</button>
+    </div>
+    <div id="examList"></div>
+    <label class="link">Nhập tệp đáp án (.json)<input type="file" id="importKey" accept=".json,application/json"></label>
+  </section>
+
+  <!-- ======== CẤU HÌNH BÀI THI – chi tiết ======== -->
+  <section id="v-edit" class="hidden">
+    <div class="msg info hidden" id="webNote">Bài thi tải từ web: cấu trúc và đáp án theo bộ đề đã xáo.</div>
+    <div class="card">
+      <label>Tên bài thi</label><input id="e_title" placeholder="VD: Kiểm tra giữa kì I – 12A1">
+      <label>Hình thức</label>
+      <div class="seg" id="e_form">
+        <button data-f="tx">Thường xuyên</button><button data-f="gk">Giữa kì</button><button data-f="ck">Cuối kì</button><button data-f="tn">Tốt nghiệp</button>
+      </div>
+      <label>Môn học</label>
+      <div class="subjs" id="e_subj"></div>
+    </div>
+    <div class="card">
+      <h3>Cấu trúc &amp; thang điểm</h3>
+      <div class="part" data-p="1"><label class="sw"><input type="checkbox" id="e_on1"><span></span></label>
+        <div class="pn"><b>Phần I</b><small>Nhiều lựa chọn</small></div>
+        <div><small>Số câu</small><input type="number" id="e_n1" min="1" max="40" inputmode="numeric"></div>
+        <div><small>Điểm/câu</small><input type="number" id="e_p1" step="0.05" inputmode="decimal"></div></div>
+      <div class="part" data-p="2"><label class="sw"><input type="checkbox" id="e_on2"><span></span></label>
+        <div class="pn"><b>Phần II</b><small>Đúng/Sai</small></div>
+        <div><small>Số câu</small><input type="number" id="e_n2" min="1" max="8" inputmode="numeric"></div>
+        <div><small>Đúng 4 ý</small><input type="number" id="e_tf4" step="0.05" inputmode="decimal"></div></div>
+      <div class="tfp" id="tfRow"><small>Đúng</small>
+        <span>1 ý<input type="number" id="e_tf1" step="0.05" inputmode="decimal"></span>
+        <span>2 ý<input type="number" id="e_tf2" step="0.05" inputmode="decimal"></span>
+        <span>3 ý<input type="number" id="e_tf3" step="0.05" inputmode="decimal"></span></div>
+      <div class="part" data-p="3"><label class="sw"><input type="checkbox" id="e_on3"><span></span></label>
+        <div class="pn"><b>Phần III</b><small>Trả lời ngắn</small></div>
+        <div><small>Số câu</small><input type="number" id="e_n3" min="1" max="6" inputmode="numeric"></div>
+        <div><small>Điểm/câu</small><input type="number" id="e_p3" step="0.05" inputmode="decimal"></div></div>
+      <div class="total">Tổng: <b id="e_total">10</b><span id="e_totalTag"></span><button class="btn ghost sm" id="e_fit">Chia thang 10</button></div>
+    </div>
+    <div class="card">
+      <label>Các mã đề</label><input id="e_codes" inputmode="numeric" placeholder="101, 102, 103, 104">
+      <p class="hint">Mã đề 3 hoặc 4 chữ số đều được (0101 = 101).</p>
+    </div>
+    <button class="btn full" id="e_save"><i data-ic="check"></i>Lưu và nhập đáp án</button>
+    <div class="row2"><button class="btn ghost" id="e_use"><i data-ic="star"></i>Dùng bài này</button><button class="btn danger" id="e_del"><i data-ic="trash"></i>Xóa</button></div>
+  </section>
+
+  <!-- ======== NHẬP ĐÁP ÁN ======== -->
+  <section id="v-key" class="hidden">
+    <div class="pick" id="keyExam"></div>
+    <div class="msg info hidden" id="keyRO">Đáp án lấy từ bộ đề trên web (chỉ xem).</div>
+    <div class="codes" id="keyCodes"></div>
+    <div id="keyGrid"></div>
+    <div class="row2" id="keyTools">
+      <label class="btn ghost"><i data-ic="table"></i>Nhập Excel<input type="file" id="keyFile" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+      <button class="btn ghost" id="keyTpl"><i data-ic="download"></i>Tệp mẫu</button>
+    </div>
+    <p class="hint center" id="keyHint">Đáp án được lưu tự động.</p>
+  </section>
+
+  <!-- ======== CHẤM BÀI ======== -->
+  <section id="v-grade" class="hidden">
+    <div class="pick" id="gradeExam"></div>
+    <label class="cam" id="camBtn"><span class="ring"><i data-ic="camera" data-size="34"></i></span><b>Chụp phiếu</b>
+      <input type="file" id="cam" accept="image/*" capture="environment"></label>
+    <div class="row2">
+      <label class="btn ghost"><i data-ic="image"></i>Chọn ảnh<input type="file" id="pick" accept="image/*" multiple></label>
+      <input id="forceCode" inputmode="numeric" placeholder="Mã đề: tự nhận">
+    </div>
+    <div id="busy" class="hidden card center"><span class="spin"></span> Đang nhận dạng…</div>
     <div id="out"></div>
   </section>
 
-  <!-- ======== BỘ ĐỀ ======== -->
-  <section id="v-de" class="hidden">
-    <div class="card">
-      <button class="btn full" id="syncExams">Cập nhật bộ đề</button>
-      <label class="btn ghost full">Nhập tệp đáp án
-        <input type="file" id="importKey" accept=".json,application/json">
-      </label>
-    </div>
-    <div id="examList"></div>
+  <!-- ======== BÀI ĐÃ CHẤM ======== -->
+  <section id="v-graded" class="hidden">
+    <div class="pick" id="gradedExam"></div>
+    <input id="q" placeholder="Tìm số báo danh" inputmode="numeric">
+    <div id="glist"></div>
   </section>
+  <section id="v-detail" class="hidden"><div id="detail"></div></section>
 
   <!-- ======== KẾT QUẢ ======== -->
   <section id="v-kq" class="hidden">
-    <div class="card">
-      <label>Bộ đề</label>
-      <select id="rexam"></select>
-      <div class="row">
-        <button class="btn" id="sendResults">Gửi kết quả</button>
-        <button class="btn ghost" id="exportCsv">Xuất CSV</button>
-      </div>
+    <div class="pick" id="kqExam"></div>
+    <div id="kq"></div>
+    <div class="row2">
+      <button class="btn" id="exportCsv"><i data-ic="table"></i>Xuất Excel</button>
+      <button class="btn ghost" id="sendResults"><i data-ic="send"></i>Gửi về web</button>
     </div>
-    <div id="stats"></div>
-    <div id="rlist"></div>
   </section>
 
-  <!-- ======== KẾT NỐI ======== -->
-  <section id="v-kn" class="hidden">
+  <!-- ======== CÀI ĐẶT ======== -->
+  <section id="v-set" class="hidden">
     <div class="card">
-      <h3>Kết nối</h3>
-      <label>Địa chỉ</label>
+      <h3><i data-ic="wifi"></i>Kết nối tài khoản</h3>
+      <label>Địa chỉ trang web</label>
       <input id="server" inputmode="url" autocapitalize="off" placeholder="https://smartshuffle.truong.edu.vn">
       <label>Mã kết nối</label>
-      <input id="pin" autocapitalize="characters" maxlength="8" >
+      <input id="pin" autocapitalize="characters" maxlength="8">
       <button class="btn full" id="saveConn">Kết nối</button>
       <div id="connMsg"></div>
     </div>
     <div class="card">
-      <button class="btn danger full" id="wipe">Xóa dữ liệu trên máy</button>
-      <p class="hint center" id="ver"></p>
+      <h3><i data-ic="sliders"></i>Tùy chọn</h3>
+      <label class="opt"><span>Tự gửi kết quả về web sau khi chấm</span><span class="sw"><input type="checkbox" id="autoSend"><span></span></span></label>
+      <label class="opt"><span>Lưu ảnh bài đã chấm trên máy</span><span class="sw"><input type="checkbox" id="keepImg"><span></span></span></label>
     </div>
+    <div class="card">
+      <h3><i data-ic="folder"></i>Dữ liệu trên máy</h3>
+      <div id="storage" class="hint"></div>
+      <button class="btn danger full" id="wipe"><i data-ic="trash"></i>Xóa toàn bộ dữ liệu</button>
+    </div>
+    <p class="hint center" id="ver"></p>
   </section>
 </main>
 
-<nav>
-  <button data-v="cham" class="on"><i>📷</i>Chấm</button>
-  <button data-v="de"><i>📚</i>Bộ đề</button>
-  <button data-v="kq"><i>📊</i>Kết quả</button>
-  <button data-v="kn"><i>⚙️</i>Cài đặt</button>
-</nav>
-
+<script src="icons.js"></script>
 <script src="layout.js"></script>
 <script src="omr.js"></script>
 <script src="app.js"></script>
