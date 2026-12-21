@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartShuffle – Xáo đề thông minh</title>
+<link rel="icon" href="/static/favicon.png">
+<style>
+  :root { --bg:#f5f7fb; --card:#fff; --ink:#1d2433; --muted:#667085; --line:#e3e7ef;
+          --brand:#1f5fad; --brand2:#e8f0fb; --ok:#1a7f37; --bad:#c62828; --warn:#a15c00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--brand); color:#fff; padding:14px 20px; display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:20px; letter-spacing:.3px; }
+  header span { opacity:.85; font-size:13px; }
+  nav { display:flex; gap:4px; padding:0 12px; background:#fff; border-bottom:1px solid var(--line); overflow-x:auto; }
+  nav button { border:0; background:none; padding:12px 14px; font:inherit; color:var(--muted); cursor:pointer; border-bottom:3px solid transparent; white-space:nowrap; }
+  nav button.active { color:var(--brand); border-color:var(--brand); font-weight:600; }
+  main { max-width:1080px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:14px; }
+  .card h2 { margin:0 0 10px; font-size:16px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px 14px; }
+  label { display:block; font-size:13px; color:var(--muted); margin-bottom:3px; }
+  input[type=text], input[type=number], select { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:7px; font:inherit; background:#fff; }
+  .check { display:flex; align-items:center; gap:8px; color:var(--ink); font-size:14px; margin:4px 0; }
+  .btn { background:var(--brand); color:#fff; border:0; border-radius:8px; padding:10px 16px; font:inherit; font-weight:600; cursor:pointer; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .btn.secondary { background:var(--brand2); color:var(--brand); }
+  .btn.danger { background:#fdecec; color:var(--bad); }
+  .drop { border:2px dashed #b9c6dc; border-radius:10px; padding:22px; text-align:center; color:var(--muted); cursor:pointer; background:#fafcff; }
+  .drop.over { background:var(--brand2); }
+  .stats { display:flex; gap:10px; flex-wrap:wrap; margin:10px 0; }
+  .stat { background:var(--brand2); border-radius:8px; padding:8px 12px; min-width:110px; }
+  .stat b { font-size:20px; display:block; color:var(--brand); }
+  .msg { padding:8px 12px; border-radius:7px; margin:6px 0; font-size:14px; }
+  .msg.warn { background:#fff6e5; color:var(--warn); }
+  .msg.err { background:#fdecec; color:var(--bad); }
+  .msg.ok { background:#e9f7ee; color:var(--ok); }
+  table { border-collapse:collapse; width:100%; font-size:13.5px; }
+  th, td { border-bottom:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+  th { background:#f0f3f8; font-weight:600; }
+  .tbl-wrap { max-height:360px; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+  .files a { display:inline-block; margin:4px 6px 4px 0; padding:6px 10px; border-radius:7px; background:var(--brand2); color:var(--brand); text-decoration:none; font-size:14px; }
+  .files a.zip { background:var(--brand); color:#fff; font-weight:600; }
+  .hidden { display:none !important; }
+  .result { display:grid; grid-template-columns:minmax(0,260px) 1fr; gap:14px; border-top:1px solid var(--line); padding-top:12px; margin-top:12px; }
+  .result img { width:100%; border:1px solid var(--line); border-radius:6px; cursor:zoom-in; }
+  .score { font-size:28px; font-weight:700; color:var(--brand); }
+  .pill { display:inline-block; padding:1px 7px; border-radius:10px; font-size:12px; background:#eef1f6; margin:1px; font-family:ui-monospace,monospace; }
+  .pill.ok { background:#e2f4e8; color:var(--ok); } .pill.bad { background:#fde3e3; color:var(--bad); }
+  code { background:#f0f3f8; padding:1px 5px; border-radius:4px; }
+  pre { background:#f6f8fb; border:1px solid var(--line); border-radius:8px; padding:12px; overflow:auto; font-size:13px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:end; }
+  .spinner { display:inline-block; width:16px; height:16px; border:2px solid #fff; border-right-color:transparent; border-radius:50%; animation:spin .8s linear infinite; vertical-align:-3px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @media (max-width:640px) { .result { grid-template-columns:1fr; } main { padding:10px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>SmartShuffle</h1>
+  <span>Xáo đề thông minh · Cấu trúc đề tốt nghiệp THPT (GDPT 2018) · Chấm bài bằng điện thoại</span>
+  <button id="quitBtn" class="btn secondary hidden" style="margin-left:auto;padding:6px 12px">⏻ Thoát</button>
+</header>
+<nav>
+  <button data-tab="tao" class="active">① Xáo đề</button>
+  <button data-tab="phieu">② Phiếu trả lời</button>
+  <button data-tab="cham">③ Chấm bài</button>
+  <button data-tab="kho">Bộ đề đã tạo</button>
+  <button data-tab="dt">📱 Điện thoại</button>
+  <button data-tab="hd">Hướng dẫn soạn đề</button>
+</nav>
+<main>
+
+<!-- ============ XÁO ĐỀ ============ -->
+<section id="tab-tao">
+  <div class="card">
+    <h2>1. Chọn môn và tải lên đề gốc (Word .docx)</h2>
+    <div class="grid">
+      <div><label>Môn thi</label><select id="subject"></select></div>
+      <div><label>Cấu trúc</label><div id="structure" style="padding-top:6px;font-size:14px"></div></div>
+    </div>
+    <div style="margin-top:12px" class="drop" id="drop">
+      <b>Bấm để chọn</b> hoặc kéo-thả file đề gốc .docx vào đây<br>
+      <small>Câu hỏi bắt đầu bằng “Câu 1.”, phương án “A. B. C. D.”, ý đúng/sai “a) b) c) d)”; đáp án gạch chân / tô đỏ / dấu * / dòng “Đáp án: …”</small>
+      <input type="file" id="file" accept=".docx" class="hidden">
+    </div>
+    <div id="parseOut"></div>
+  </div>
+
+  <div class="card hidden" id="genCard">
+    <h2>2. Thông tin đề và tùy chọn xáo</h2>
+    <div class="grid">
+      <div><label>Sở GD&ĐT</label><input type="text" id="department" value="SỞ GIÁO DỤC VÀ ĐÀO TẠO"></div>
+      <div><label>Trường</label><input type="text" id="school" value="TRƯỜNG THPT"></div>
+      <div><label>Kỳ thi</label><input type="text" id="exam_title" value="KỲ THI THỬ TỐT NGHIỆP THPT"></div>
+      <div><label>Năm học (tùy chọn)</label><input type="text" id="school_year" placeholder="NĂM HỌC 2026 – 2027"></div>
+      <div><label>Tên môn in trên đề</label><input type="text" id="subject_name"></div>
+      <div><label>Thời gian (phút)</label><input type="number" id="minutes" min="10" max="240"></div>
+    </div>
+    <div class="grid" style="margin-top:10px">
+      <div><label>Số mã đề</label><input type="number" id="n_versions" value="4" min="1" max="50"></div>
+      <div><label>Mã đề bắt đầu</label><input type="number" id="start_code" value="101" min="1" max="999"></div>
+      <div><label>Hạt giống ngẫu nhiên (để tái tạo, tùy chọn)</label><input type="text" id="seed" placeholder="để trống = ngẫu nhiên"></div>
+    </div>
+    <div class="grid" style="margin-top:10px">
+      <div>
+        <label class="check"><input type="checkbox" id="shuffle_questions" checked> Đảo thứ tự câu hỏi (trong từng phần)</label>
+        <label class="check"><input type="checkbox" id="shuffle_choices" checked> Đảo phương án A, B, C, D</label>
+        <label class="check"><input type="checkbox" id="balance_answers" checked> Cân bằng số đáp án A/B/C/D</label>
+        <label class="check"><input type="checkbox" id="shuffle_statements"> Đảo các ý a), b), c), d) (Phần II)</label>
+      </div>
+      <div>
+        <label class="check"><input type="checkbox" id="pick_from_bank"> Rút ngẫu nhiên đúng số câu theo cấu trúc</label>
+        <label class="check"><input type="checkbox" id="random_codes"> Mã đề ngẫu nhiên (3 chữ số)</label>
+        <label class="check"><input type="checkbox" id="include_original"> Kèm đề gốc (mã 000)</label>
+        <label class="check"><input type="checkbox" id="with_solutions" checked> Xuất bản có đáp án & lời giải</label>
+        <label class="check"><input type="checkbox" id="official"> In chữ “ĐỀ CHÍNH THỨC”</label>
+      </div>
+    </div>
+    <div style="margin-top:14px"><button class="btn" id="genBtn">Xáo đề & xuất file Word</button></div>
+    <div id="genOut"></div>
+  </div>
+</section>
+
+<!-- ============ PHIẾU ============ -->
+<section id="tab-phieu" class="hidden">
+  <div class="card">
+    <h2>Phiếu trả lời trắc nghiệm (A4)</h2>
+    <p>Phiếu dùng chung cho mọi môn: SBD 6 số, mã đề 3 số, Phần I 40 câu, Phần II 8 câu, Phần III 6 câu – đủ cho mọi cấu trúc đề 2025.
+       In đúng tỉ lệ 100% (không “Fit to page”), không làm mờ 4 ô vuông đen ở góc.</p>
+    <div class="grid">
+      <div><label>Tên trường (in trên phiếu)</label><input type="text" id="sh_school"></div>
+      <div><label>Dòng phụ đề</label><input type="text" id="sh_sub" placeholder="Kỳ thi thử TN THPT 2026"></div>
+      <div><label>Số tờ</label><input type="number" id="sh_copies" value="1" min="1" max="200"></div>
+    </div>
+    <div style="margin-top:12px"><button class="btn" id="sheetBtn">Tải phiếu trả lời (PDF)</button></div>
+  </div>
+</section>
+
+<!-- ============ CHẤM ============ -->
+<section id="tab-cham" class="hidden">
+  <div class="card">
+    <h2>Chấm bài bằng ảnh chụp</h2>
+    <div class="grid">
+      <div><label>Bộ đề</label><select id="g_exam"></select></div>
+      <div><label>Mã đề (để trống = tự đọc trên phiếu)</label><input type="text" id="g_code" placeholder="tự động"></div>
+    </div>
+    <p style="font-size:14px;color:var(--muted)">Mẹo: đặt phiếu trên mặt phẳng, đủ sáng, chụp thẳng và lọt cả 4 ô vuông đen. Có thể chọn nhiều ảnh một lúc.</p>
+    <div class="row">
+      <label class="btn" style="margin:0">📷 Chụp / chọn ảnh phiếu
+        <input type="file" id="g_files" accept="image/*" capture="environment" multiple class="hidden">
+      </label>
+      <label class="btn secondary" style="margin:0">🖼️ Chọn nhiều ảnh từ thư viện
+        <input type="file" id="g_files2" accept="image/*" multiple class="hidden">
+      </label>
+      <a class="btn secondary" id="g_xlsx" href="#" style="text-decoration:none">⬇ Xuất Excel kết quả</a>
+    </div>
+    <div id="g_status"></div>
+    <div id="g_out"></div>
+  </div>
+  <div class="card">
+    <h2>Bảng điểm</h2>
+    <div id="g_table"></div>
+  </div>
+</section>
+
+<!-- ============ KHO ============ -->
+<section id="tab-kho" class="hidden">
+  <div class="card"><h2>Bộ đề đã tạo</h2><div id="examList"></div></div>
+</section>
+
+<!-- ============ ĐIỆN THOẠI ============ -->
+<section id="tab-dt" class="hidden">
+  <div class="card">
+    <h2>Kết nối ứng dụng chấm bài trên điện thoại</h2>
+    <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start">
+      <img id="qr" alt="Mã QR" style="width:220px;height:220px;border:1px solid var(--line);border-radius:8px">
+      <div style="flex:1;min-width:260px">
+        <p><b>Cách 1 – Không cần cài đặt (Android & iPhone):</b> mở Camera trên điện thoại, quét mã QR bên cạnh.
+           Ứng dụng chấm bài mở trong trình duyệt, tự ghép nối. Chọn “Thêm vào màn hình chính” để dùng như ứng dụng.</p>
+        <p><b>Cách 2 – Ứng dụng Android (APK):</b> cài file <code>SmartShuffle-ChamBai.apk</code>, vào tab <b>Kết nối</b> và nhập:</p>
+        <div class="stats"><div class="stat" style="min-width:230px"><b id="srv" style="font-size:16px">…</b>Địa chỉ máy tính</div>
+             <div class="stat"><b id="pinv">……</b>Mã PIN</div></div>
+        <p style="font-size:13px;color:var(--muted)">Điện thoại và máy tính phải dùng chung mạng Wi-Fi. Nếu Windows hỏi quyền tường lửa, chọn “Allow”.
+           Khi chấm, điện thoại tự nhận dạng phiếu (không cần mạng); kết quả tự gửi về máy tính khi có kết nối.</p>
+        <div class="row"><button class="btn secondary" id="pinReset">Đổi mã PIN</button>
+          <span id="otherIps" style="font-size:13px;color:var(--muted)"></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HƯỚNG DẪN ============ -->
+<section id="tab-hd" class="hidden">
+  <div class="card">
+    <h2>Cách soạn file Word đề gốc</h2>
+    <p>Soạn bình thường trong Word (công thức Equation, hình ảnh, bảng đều được giữ nguyên khi xáo). Tuân theo vài quy ước:</p>
+<pre>PHẦN I. ...                       ← tiêu đề phần (không bắt buộc)
+Câu 1. Nội dung câu hỏi ...
+A. Phương án 1     B. Phương án 2     C. ...     D. ...   ← cùng dòng (cách bằng Tab) hoặc mỗi dòng một phương án
+Lời giải: ...                     ← (tùy chọn) không in vào đề, chỉ in ở bản có lời giải
+
+PHẦN II. ...
+Câu 1. Cho hàm số ...
+a) Mệnh đề 1                      ← ý ĐÚNG: gạch chân / tô đỏ chữ "a)"
+b) Mệnh đề 2
+c) ...
+d) ...
+Đáp án: ĐSĐS                      ← hoặc ghi rõ bằng dòng Đáp án
+
+PHẦN III. ...
+Câu 1. Tính ...
+Đáp án: -1,5                      ← tối đa 4 ký tự (dấu −, dấu phẩy, chữ số)</pre>
+    <p><b>Đánh dấu đáp án Phần I</b> (chọn một cách): gạch chân hoặc tô đỏ chữ cái phương án đúng (<u>A.</u>), thêm dấu <code>*</code> trước phương án (<code>*B.</code>), hoặc thêm dòng <code>Đáp án: B</code>.</p>
+    <p><b>Câu dùng chung đoạn văn</b> (đọc hiểu, Tiếng Anh): đặt giữa hai dòng <code>#NHÓM</code> và <code>#HẾT NHÓM</code>. Đoạn văn đặt ngay sau <code>#NHÓM</code>.
+      Các câu trong nhóm luôn đi liền nhau. Trong đoạn văn có thể viết <code>{start}</code>, <code>{end}</code> (số câu đầu/cuối của nhóm) và <code>{q1}</code>, <code>{q2}</code>… – hệ thống tự thay bằng số câu thực tế ở từng mã đề.</p>
+    <p><b>Giữ nguyên thứ tự phương án</b>: hệ thống tự nhận biết các phương án kiểu “Cả A và B”, “Tất cả đều đúng”, “All of the above”… và không đảo phương án của câu đó.</p>
+    <h2 style="margin-top:16px">Cấu trúc đề & thang điểm (GDPT 2018)</h2>
+    <div id="structTable"></div>
+  </div>
+</section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let SUBJECTS = [], TOKEN = null;
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function showTab(t) {
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
+  document.querySelectorAll("main > section").forEach(s => s.classList.toggle("hidden", s.id !== "tab-" + t));
+  if (t === "cham") loadExamSelect();
+  if (t === "kho") loadExamList();
+  if (t === "dt") loadPair();
+}
+async function api(url, opts) {
+  const r = await fetch(url, opts);
+  if (!r.ok) { let m = r.statusText; try { m = (await r.json()).detail || m; } catch {} throw new Error(m); }
+  return r.json();
+}
+const fmt = x => (x ?? 0).toLocaleString("vi-VN", {maximumFractionDigits: 2});
+
+// ---------- môn học
+(async () => {
+  SUBJECTS = await api("/api/subjects");
+  $("#subject").innerHTML = SUBJECTS.map(s => `<option value="${s.code}">${esc(s.name)}</option>`).join("");
+  $("#subject").onchange = updateStructure; updateStructure();
+  $("#structTable").innerHTML = `<div class="tbl-wrap" style="max-height:none"><table><tr><th>Môn</th><th>Phần I</th><th>Phần II</th><th>Phần III</th><th>Thời gian</th></tr>` +
+    SUBJECTS.filter(s => s.code !== "custom").map(s => `<tr><td>${esc(s.name)}</td><td>${s.n_mcq} câu × ${fmt(s.mcq_point)}đ</td>
+      <td>${s.n_tf ? s.n_tf + " câu × tối đa 1đ" : "–"}</td><td>${s.n_short ? s.n_short + " câu × " + fmt(s.short_point) + "đ" : "–"}</td><td>${s.minutes} phút</td></tr>`).join("") +
+    `</table></div><p style="font-size:13px;color:var(--muted)">Phần II: đúng 1 ý = 0,1đ; 2 ý = 0,25đ; 3 ý = 0,5đ; 4 ý = 1đ.</p>`;
+})();
+function updateStructure() {
+  const s = SUBJECTS.find(x => x.code === $("#subject").value);
+  $("#structure").innerHTML = s.code === "custom" ? "Theo số câu có trong file" :
+    `Phần I: <b>${s.n_mcq}</b> · Phần II: <b>${s.n_tf}</b> · Phần III: <b>${s.n_short}</b> · ${s.minutes} phút`;
+  $("#subject_name").value = s.exam_name; $("#minutes").value = s.minutes;
+}
+
+// ---------- tải đề gốc
+const drop = $("#drop");
+drop.onclick = () => $("#file").click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) uploadBank(e.dataTransfer.files[0]); };
+$("#file").onchange = e => e.target.files[0] && uploadBank(e.target.files[0]);
+
+async function uploadBank(file) {
+  const out = $("#parseOut");
+  out.innerHTML = `<div class="msg">Đang đọc <b>${esc(file.name)}</b>…</div>`;
+  const fd = new FormData(); fd.append("file", file); fd.append("subject", $("#subject").value);
+  try {
+    const r = await api("/api/parse", {method: "POST", body: fd});
+    TOKEN = r.token;
+    const typeName = {mcq: "I", tf: "II", short: "III"};
+    out.innerHTML = `<div class="stats">
+        <div class="stat"><b>${r.n_mcq}</b>Phần I</div><div class="stat"><b>${r.n_tf}</b>Phần II</div>
+        <div class="stat"><b>${r.n_short}</b>Phần III</div><div class="stat"><b>${r.n_groups}</b>Nhóm câu</div></div>` +
+      r.structure_notes.map(w => `<div class="msg warn">${esc(w)}</div>`).join("") +
+      r.warnings.map(w => `<div class="msg err">${esc(w)}</div>`).join("") +
+      (r.warnings.length ? "" : `<div class="msg ok">Đã nhận dạng ${r.questions.length} câu hỏi, đầy đủ đáp án.</div>`) +
+      `<div class="tbl-wrap"><table><tr><th>Phần</th><th>Câu</th><th>Nội dung</th><th>Đáp án</th></tr>` +
+      r.questions.map(q => `<tr><td>${typeName[q.type]}</td><td>${q.src_number}${q.group ? ` <span class="pill">nhóm ${q.group}</span>` : ""}</td>
+        <td>${esc(q.stem)}${q.fixed_choices ? ' <span class="pill">giữ thứ tự PA</span>' : ""}</td><td><b>${esc(q.answer)}</b></td></tr>`).join("") +
+      `</table></div>`;
+    $("#genCard").classList.remove("hidden");
+  } catch (e) { out.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+}
+
+// ---------- xáo đề
+$("#genBtn").onclick = async () => {
+  if (!TOKEN) return;
+  const btn = $("#genBtn"); btn.disabled = true; btn.innerHTML = `<span class="spinner"></span> Đang xáo đề…`;
+  const fd = new FormData();
+  fd.append("token", TOKEN); fd.append("subject", $("#subject").value);
+  for (const id of ["department","school","exam_title","school_year","subject_name","minutes","n_versions","start_code","seed"]) fd.append(id, $("#" + id).value);
+  for (const id of ["shuffle_questions","shuffle_choices","balance_answers","shuffle_statements","pick_from_bank","random_codes","include_original","with_solutions","official"]) fd.append(id, $("#" + id).checked);
+  try {
+    const m = await api("/api/generate", {method: "POST", body: fd});
+    $("#genOut").innerHTML = `<div class="msg ok">Đã tạo ${m.versions.length} mã đề: <b>${m.versions.map(v => v.code).join(", ")}</b></div>` + filesHtml(m) + keyTable(m);
+  } catch (e) { $("#genOut").innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+  btn.disabled = false; btn.textContent = "Xáo đề & xuất file Word";
+};
+function filesHtml(m) {
+  const f = m.files.slice().sort((a, b) => (b.endsWith(".zip") - a.endsWith(".zip")));
+  return `<div class="files">` + f.map(n => `<a class="${n.endsWith(".zip") ? "zip" : ""}" href="/api/exams/${m.id}/files/${encodeURIComponent(n)}">⬇ ${esc(n)}</a>`).join("") + `</div>`;
+}
+function keyTable(m) {
+  return `<div class="tbl-wrap" style="margin-top:10px"><table><tr><th>Mã đề</th><th>Phần I</th><th>Phần II</th><th>Phần III</th></tr>` +
+    m.versions.map(v => `<tr><td><b>${v.code}</b></td><td style="font-family:monospace">${v.key.mcq.join("")}</td>
+      <td style="font-family:monospace">${v.key.tf.join(" ")}</td><td>${v.key.short.map(esc).join(" ; ")}</td></tr>`).join("") + `</table></div>`;
+}
+
+// ---------- phiếu
+$("#sheetBtn").onclick = () => {
+  const q = new URLSearchParams({copies: $("#sh_copies").value, school: $("#sh_school").value, subtitle: $("#sh_sub").value});
+  window.open("/api/sheet.pdf?" + q);
+};
+
+// ---------- kho đề
+async function loadExamList() {
+  const list = await api("/api/exams");
+  $("#examList").innerHTML = list.length ? list.map(e => `<div class="card" style="margin:8px 0">
+      <b>${esc(e.title)}</b> <span class="pill">${esc(e.subject)}</span> <span class="pill">${e.created}</span>
+      <div style="font-size:13px;color:var(--muted)">Mã đề: ${e.codes.join(", ")} · Đã chấm: ${e.n_results} bài</div>
+      <div class="row" style="margin-top:6px"><button class="btn secondary" onclick="openExam('${e.id}')">Xem file & đáp án</button>
+      <button class="btn secondary" onclick="gradeExam('${e.id}')">Chấm bài</button>
+      <a class="btn secondary" style="text-decoration:none" href="/api/exams/${e.id}/mobile.json">📱 File đáp án cho điện thoại</a>
+      <button class="btn danger" onclick="delExam('${e.id}')">Xóa</button></div><div id="ex-${e.id}"></div></div>`).join("")
+    : `<p>Chưa có bộ đề nào. Hãy tạo ở tab “Xáo đề”.</p>`;
+}
+async function openExam(id) { const m = await api("/api/exams/" + id); $("#ex-" + id).innerHTML = filesHtml(m) + keyTable(m); }
+function gradeExam(id) { showTab("cham"); setTimeout(() => { $("#g_exam").value = id; loadResults(); }, 300); }
+async function delExam(id) { if (confirm("Xóa bộ đề này và toàn bộ kết quả chấm?")) { await fetch("/api/exams/" + id, {method: "DELETE"}); loadExamList(); } }
+
+// ---------- chấm bài
+async function loadExamSelect() {
+  const list = await api("/api/exams"); const cur = $("#g_exam").value;
+  $("#g_exam").innerHTML = list.map(e => `<option value="${e.id}">${esc(e.title)} (${e.codes.join(", ")})</option>`).join("") || `<option value="">— chưa có bộ đề —</option>`;
+  if (cur && list.some(e => e.id === cur)) $("#g_exam").value = cur;
+  loadResults();
+}
+$("#g_exam").onchange = loadResults;
+$("#g_files").onchange = e => gradeFiles(e.target.files);
+$("#g_files2").onchange = e => gradeFiles(e.target.files);
+$("#g_xlsx").onclick = e => { e.preventDefault(); const id = $("#g_exam").value; if (id) location.href = `/api/exams/${id}/results.xlsx`; };
+
+async function gradeFiles(files) {
+  const id = $("#g_exam").value; if (!id || !files.length) return;
+  $("#g_status").innerHTML = `<div class="msg">Đang chấm ${files.length} ảnh…</div>`;
+  let done = 0;
+  for (const f of files) {
+    const fd = new FormData(); fd.append("files", await shrink(f), f.name); fd.append("code", $("#g_code").value);
+    try {
+      const [r] = await api(`/api/exams/${id}/grade`, {method: "POST", body: fd});
+      $("#g_out").insertAdjacentHTML("afterbegin", resultHtml(r));
+    } catch (e) { $("#g_out").insertAdjacentHTML("afterbegin", `<div class="msg err">${esc(f.name)}: ${esc(e.message)}</div>`); }
+    done++; $("#g_status").innerHTML = `<div class="msg">Đã chấm ${done}/${files.length} ảnh</div>`;
+  }
+  $("#g_files").value = ""; $("#g_files2").value = "";
+  loadResults();
+}
+// thu nhỏ ảnh điện thoại (12MP) trước khi gửi để nhanh hơn
+function shrink(file) {
+  return new Promise(res => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, 2400 / Math.max(img.width, img.height));
+      if (s >= 1) return res(file);
+      const c = document.createElement("canvas"); c.width = img.width * s; c.height = img.height * s;
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => res(b || file), "image/jpeg", 0.9);
+    };
+    img.onerror = () => res(file);
+    img.src = URL.createObjectURL(file);
+  });
+}
+function resultHtml(r) {
+  if (!r.ok) return `<div class="msg err"><b>${esc(r.file)}</b>: ${esc(r.error)}</div>`;
+  const img = `<img src="data:image/jpeg;base64,${r.image}" onclick="window.open().document.write('<img src=&quot;'+this.src+'&quot; style=&quot;width:100%&quot;>')">`;
+  if (r.total === null) return `<div class="result">${img}<div><div class="msg warn">${esc(r.warning)}</div>SBD: <b>${esc(r.sbd)}</b></div></div>`;
+  const a = r.answers, k = r.key;
+  const p1 = k.mcq.map((x, i) => `<span class="pill ${a.p1[i] === x ? "ok" : "bad"}" title="Đáp án ${x}">${i + 1}${a.p1[i] || "–"}</span>`).join("");
+  const p2 = k.tf.map((x, i) => `<span class="pill ${r.p2_counts[i] === 4 ? "ok" : (r.p2_counts[i] ? "" : "bad")}" title="Đáp án ${x}">${i + 1}: ${a.p2[i].map(c => c || "–").join("")} (${r.p2_counts[i]}/4)</span>`).join("");
+  const p3 = k.short.map((x, i) => `<span class="pill ${r.p3_ok[i] ? "ok" : "bad"}" title="Đáp án ${esc(x)}">${i + 1}: ${esc(a.p3[i] || "–")}</span>`).join("");
+  return `<div class="result">${img}<div>
+    <div>SBD <b>${esc(r.sbd)}</b> · Mã đề <b>${esc(r.code_used)}</b> <small>${esc(r.file)}</small></div>
+    <div class="score">${fmt(r.total)} điểm</div>
+    <div style="font-size:13px;color:var(--muted)">P.I: ${fmt(r.score_p1)} · P.II: ${fmt(r.score_p2)} · P.III: ${fmt(r.score_p3)}</div>
+    ${r.sbd.includes("?") || r.sbd.includes("*") ? `<div class="msg warn">Số báo danh tô thiếu hoặc tô nhiều ô (? = trống, * = nhiều ô)</div>` : ""}
+    ${k.mcq.length ? `<div style="margin-top:6px"><b>Phần I</b><br>${p1}</div>` : ""}
+    ${k.tf.length ? `<div style="margin-top:6px"><b>Phần II</b><br>${p2}</div>` : ""}
+    ${k.short.length ? `<div style="margin-top:6px"><b>Phần III</b><br>${p3}</div>` : ""}
+  </div></div>`;
+}
+async function loadResults() {
+  const id = $("#g_exam").value; if (!id) { $("#g_table").innerHTML = ""; return; }
+  const rs = (await api(`/api/exams/${id}/results`)).sort((a, b) => (a.sbd || "").localeCompare(b.sbd || ""));
+  if (!rs.length) { $("#g_table").innerHTML = "<p>Chưa có bài nào.</p>"; return; }
+  const avg = rs.reduce((s, r) => s + (r.total || 0), 0) / rs.length;
+  $("#g_table").innerHTML = `<div class="stats"><div class="stat"><b>${rs.length}</b>bài đã chấm</div><div class="stat"><b>${fmt(avg)}</b>điểm TB</div>
+    <div class="stat"><b>${fmt(Math.max(...rs.map(r => r.total || 0)))}</b>cao nhất</div></div>
+    <div class="tbl-wrap"><table><tr><th>SBD</th><th>Mã đề</th><th>P.I</th><th>P.II</th><th>P.III</th><th>Tổng</th><th>Nguồn</th><th></th></tr>` +
+    rs.map(r => `<tr><td>${esc(r.sbd)}</td><td>${esc(r.code_used || r.made)}</td><td>${fmt(r.score_p1)}</td><td>${fmt(r.score_p2)}</td><td>${fmt(r.score_p3)}</td>
+      <td><b>${fmt(r.total)}</b></td><td>${r.device ? "📱" : "💻"}</td><td><a href="#" onclick="delResult('${esc(r.sbd)}');return false">xóa</a></td></tr>`).join("") + `</table></div>`;
+}
+async function loadPair() {
+  const p = await api("/api/pair");
+  $("#qr").src = "data:image/png;base64," + p.qr; $("#srv").textContent = p.servers[0]; $("#pinv").textContent = p.pin;
+  $("#otherIps").textContent = p.servers.length > 1 ? "Địa chỉ khác: " + p.servers.slice(1).join(", ") : "";
+}
+$("#pinReset").onclick = async () => { if (confirm("Đổi mã PIN? Các điện thoại đã ghép nối sẽ phải nhập lại.")) { await api("/api/pair/reset", {method: "POST"}); loadPair(); } };
+api("/api/info").then(i => { if (i.desktop) $("#quitBtn").classList.remove("hidden"); });
+$("#quitBtn").onclick = async () => {
+  if (!confirm("Thoát SmartShuffle? Điện thoại sẽ không gửi được kết quả về cho đến khi mở lại.")) return;
+  await fetch("/api/shutdown", {method: "POST"});
+  document.body.innerHTML = "<main><div class='card'><h2>Đã thoát SmartShuffle.</h2><p>Có thể đóng tab này.</p></div></main>";
+};
+async function delResult(sbd) { await fetch(`/api/exams/${$("#g_exam").value}/results/${encodeURIComponent(sbd)}`, {method: "DELETE"}); loadResults(); }
+</script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+# Dựng bộ cài Windows (.exe) và ứng dụng Android (.apk) cho SmartShuffle.
+# Chạy khi đẩy mã lên nhánh main, khi tạo tag v*, hoặc bấm "Run workflow" trong tab Actions.
+name: Build SmartShuffle
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Bộ cài Windows (.exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cài thư viện
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Kiểm thử mã nguồn
+        run: python -m pytest -q tests
+      - name: Đóng gói PyInstaller
+        run: pyinstaller --noconfirm packaging/smartshuffle.spec
+      - name: Chạy thử SmartShuffle.exe
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist\SmartShuffle\SmartShuffle.exe" -ArgumentList "--no-browser" -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            try { Invoke-RestMethod http://127.0.0.1:8765/api/m/ping | Out-Null; $ok = $true; break } catch { Start-Sleep 1 }
+          }
+          if (-not $ok) { Get-Content "$env:LOCALAPPDATA\SmartShuffle\data\smartshuffle.log" -ErrorAction SilentlyContinue; throw "SmartShuffle.exe không khởi động" }
+          python tools/smoke_test.py http://127.0.0.1:8765
+          Invoke-RestMethod -Method Post http://127.0.0.1:8765/api/shutdown | Out-Null
+          Start-Sleep 3
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+      - name: Tạo bộ cài NSIS
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            if (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe") { $env:PATH += ";C:\Program Files (x86)\NSIS" }
+            else { choco install nsis -y --no-progress; $env:PATH += ";C:\Program Files (x86)\NSIS" }
+          }
+          makensis /DVERSION=1.1.0 packaging\installer.nsi
+          Compress-Archive -Path dist\SmartShuffle -DestinationPath dist\SmartShuffle-Portable-1.1.0.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmartShuffle-Windows
+          path: |
+            dist/SmartShuffle-Setup-*.exe
+            dist/SmartShuffle-Portable-*.zip
+
+  android:
+    name: Ứng dụng chấm bài Android (.apk)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+      - name: Tạo dự án Android (Capacitor)
+        working-directory: mobile-android
+        run: |
+          npm install --no-audit --no-fund
+          npm run android:init
+      - name: Dựng APK
+        working-directory: mobile-android/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../../SmartShuffle-ChamBai-1.1.0.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmartShuffle-Android
+          path: SmartShuffle-ChamBai-*.apk
+
+  release:
+    name: Phát hành
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            out/SmartShuffle-Windows/*
+            out/SmartShuffle-Android/*

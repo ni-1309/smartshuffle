@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+build/
+dist/
+mobile-android/node_modules/
+mobile-android/www/
+mobile-android/android/

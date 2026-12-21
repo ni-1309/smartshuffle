@@ -1,0 +1,14 @@
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9
+python-docx>=1.1
+openpyxl>=3.1
+reportlab>=4.0
+opencv-python-headless>=4.9
+numpy>=1.26
+pillow>=10
+qrcode>=7
+# chỉ cần cho kiểm thử
+pymupdf>=1.24
+pytest
+httpx
