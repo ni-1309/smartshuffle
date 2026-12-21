@@ -13,3 +13,5 @@ services:
       SS_PUBLIC_URL: "https://smartshuffle.truong.edu.vn"   # địa chỉ trang (dùng cho mã QR)
       SS_REGISTRATION: "invite"                            # chỉ giáo viên có mã mời mới tạo được tài khoản
       SS_INVITE_CODE: "doi-ma-nay"                         # mã mời gửi cho giáo viên trong trường
+      # SS_ECAMLE_URL: "https://eduflow.edushieldcle.ap.vn"  # bật liên kết eCamLe (cần cả khóa bên dưới)
+      # SS_ECAMLE_SECRET: "..."                               # khóa bí mật chung ≥ 32 ký tự, đặt giống bên eCamLe

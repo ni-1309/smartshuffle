@@ -90,6 +90,16 @@ Biến môi trường:
 | `SS_SECRET_KEY` | Khóa ký phiên đăng nhập (mặc định tự tạo trong `data/secret.key`) |
 | `SS_REGISTRATION` | `invite` (khuyên dùng – cần mã mời `SS_INVITE_CODE`), `open`, `closed` |
 | `SS_APK_URL`, `SS_EXE_URL`, `SS_PORTABLE_URL` | Đổi liên kết tải ứng dụng (mặc định: bản phát hành mới nhất trên GitHub) |
+| `SS_ECAMLE_URL`, `SS_ECAMLE_SECRET` | Liên kết với hồ sơ điện tử eCamLe (xem dưới). Không đặt thì tắt |
+
+### Liên kết với hồ sơ điện tử eCamLe
+Giáo viên bấm mục **Xáo đề – Chấm bài** trong eCamLe là vào thẳng SmartShuffle, không cần tài khoản riêng.
+1. Tạo một khóa bí mật chung dài ít nhất 32 ký tự (ví dụ `python -c "import secrets;print(secrets.token_hex(32))"`), đặt cho **cả hai** hệ thống, không đưa lên GitHub.
+2. SmartShuffle: `SS_ECAMLE_SECRET=<khóa>`, `SS_ECAMLE_URL=https://eduflow.edushieldcle.ap.vn` (nút “Về eCamLe”).
+3. eCamLe tạo mã đăng nhập cho giáo viên đang đăng nhập rồi mở `https://<SmartShuffle>/sso/ecamle?t=<mã>`.
+   Mã = `base64url(JSON)` + `.` + `hex(HMAC-SHA256(khóa, phần base64url))`, JSON gồm
+   `iss: "ecamle"`, `uid` (chữ, số, `_`, `-`), `name`, `school`, `iat`, `exp` (tối đa 5 phút sau `iat`), `jti` (ngẫu nhiên, dùng một lần).
+4. Mỗi giáo viên eCamLe có một kho đề riêng trong SmartShuffle; tài khoản này không đăng nhập bằng mật khẩu.
 
 ### Chạy từ mã nguồn
 ```bash

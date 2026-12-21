@@ -6,8 +6,11 @@
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import hmac
+import json
 import os
 import re
 import secrets
@@ -70,6 +73,8 @@ def _hash_pw(pw: str, salt: bytes | None = None) -> str:
 
 def _check_pw(pw: str, stored: str) -> bool:
     salt_hex, _ = stored.split("$", 1)
+    if salt_hex == "sso":          # tài khoản đăng nhập qua eCamLe: không có mật khẩu
+        return False
     return hmac.compare_digest(_hash_pw(pw, bytes.fromhex(salt_hex)), stored)
 
 
@@ -176,4 +181,54 @@ def read_session(cookie: str | None) -> User | None:
     good = hmac.new(_secret(), f"{uid}.{exp}".encode(), hashlib.sha256).hexdigest()[:32]
     if not hmac.compare_digest(sig, good) or int(exp) < time.time():
         return None
+    return get_user(uid)
+
+
+# ------------------------------------------------------------------ đăng nhập một lần từ hệ thống của trường (eCamLe)
+_RE_EXT_UID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_used_jti: dict[str, float] = {}
+
+
+def verify_sso_token(token: str, secret: str, issuer: str = "ecamle", max_age: int = 300) -> dict:
+    """Mã đăng nhập dạng  base64url(JSON).hex(HMAC-SHA256(secret, phần JSON đã mã hóa)).
+    JSON gồm: iss, uid, name, school (tùy chọn), iat, exp, jti. Mỗi mã chỉ dùng được một lần, sống tối đa max_age giây."""
+    if not secret or len(secret) < 32:
+        raise AuthError("Chưa cấu hình khóa liên kết.")
+    try:
+        body, sig = (token or "").split(".")
+        good = hmac.new(secret.encode(), body.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(sig.lower(), good):
+            raise ValueError
+        data = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
+    except (ValueError, TypeError, binascii.Error, json.JSONDecodeError):
+        raise AuthError("Liên kết đăng nhập không hợp lệ.")
+    now = time.time()
+    if data.get("iss") != issuer or not _RE_EXT_UID.match(str(data.get("uid", ""))):
+        raise AuthError("Liên kết đăng nhập không hợp lệ.")
+    exp, iat = float(data.get("exp", 0)), float(data.get("iat", 0))
+    if exp < now or iat > now + 60 or exp - iat > max_age:
+        raise AuthError("Liên kết đăng nhập đã hết hạn. Hãy mở lại từ eCamLe.")
+    jti = str(data.get("jti", ""))
+    with _lock:
+        for k in [k for k, t in _used_jti.items() if t < now]:
+            del _used_jti[k]
+        if not jti or jti in _used_jti:
+            raise AuthError("Liên kết đăng nhập đã được dùng. Hãy mở lại từ eCamLe.")
+        _used_jti[jti] = exp
+    return data
+
+
+def sso_user(issuer: str, ext_uid: str, name: str = "", school: str = "") -> User:
+    """Tài khoản gắn với người dùng của hệ thống ngoài (không đăng nhập được bằng mật khẩu)."""
+    email = f"{ext_uid.lower()}@{issuer}.sso"
+    with _lock, _conn() as c:
+        row = c.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+        if row:
+            c.execute("UPDATE users SET name=?, school=? WHERE id=?",
+                      ((name or row["name"] or "").strip()[:100], (school or row["school"] or "").strip()[:150], row["id"]))
+            uid = row["id"]
+        else:
+            uid = "u" + secrets.token_hex(6)
+            c.execute("INSERT INTO users VALUES (?,?,?,?,?,?,?)", (uid, email, name.strip()[:100], school.strip()[:150],
+                      "sso$" + secrets.token_hex(16), new_token(), time.time()))
     return get_user(uid)

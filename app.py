@@ -52,6 +52,9 @@ DOWNLOADS = {
 REGISTRATION = os.environ.get("SS_REGISTRATION", "open")      # open | invite | closed
 INVITE_CODE = os.environ.get("SS_INVITE_CODE", "")
 COOKIE = "ss_session"
+# Liên kết với hồ sơ điện tử eCamLe: đăng nhập một lần (chỉ bật khi có khóa bí mật chung, ≥ 32 ký tự)
+ECAMLE_URL = os.environ.get("SS_ECAMLE_URL", "").rstrip("/")
+ECAMLE_SECRET = os.environ.get("SS_ECAMLE_SECRET", "")
 
 app = FastAPI(title="SmartShuffle", version=VERSION,
               description="Xáo đề thông minh – chấm trắc nghiệm bằng điện thoại")
@@ -146,7 +149,8 @@ def index():
 def info():
     return {"version": VERSION, "mode": _mode(), "desktop": app.state.shutdown is not None,
             "registration": REGISTRATION, "needs_invite": REGISTRATION == "invite",
-            "school": os.environ.get("SS_SCHOOL_NAME", "")}
+            "school": os.environ.get("SS_SCHOOL_NAME", ""),
+            "ecamle": ECAMLE_URL if ECAMLE_SECRET and not _desktop() else ""}
 
 
 @app.get("/api/downloads")
@@ -268,6 +272,25 @@ def login(request: Request, response: Response, email: str = Form(...), password
         raise HTTPException(400, str(e))
     _set_session(response, request, u.id)
     return {"user": _user_dict(u)}
+
+
+@app.get("/sso/ecamle")
+def sso_ecamle(request: Request, t: str = ""):
+    """eCamLe mở  /sso/ecamle?t=<mã ký>  → tạo/đăng nhập tài khoản gắn với giáo viên đó rồi vào trang chủ."""
+    if _desktop() or not ECAMLE_SECRET:
+        raise HTTPException(404, "Chưa bật liên kết eCamLe.")
+    try:
+        data = accounts.verify_sso_token(t, ECAMLE_SECRET)
+    except accounts.AuthError as e:
+        back = f'<p><a href="{ECAMLE_URL}">Quay lại eCamLe</a></p>' if ECAMLE_URL else ""
+        return Response(f"<!doctype html><meta charset=utf-8><title>SmartShuffle</title>"
+                        f"<body style='font-family:system-ui;padding:40px'><h2>{e}</h2>{back}</body>",
+                        media_type="text/html", status_code=401)
+    u = accounts.sso_user("ecamle", str(data["uid"]), str(data.get("name", "")),
+                          str(data.get("school", "")) or os.environ.get("SS_SCHOOL_NAME", ""))
+    resp = RedirectResponse("/", status_code=303)
+    _set_session(resp, request, u.id)
+    return resp
 
 
 @app.post("/api/auth/logout")
