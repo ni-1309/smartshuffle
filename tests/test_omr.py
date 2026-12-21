@@ -16,13 +16,17 @@ from smartshuffle.structure import get_subject  # noqa: E402
 DPI = 150
 
 
-def blank_sheet() -> np.ndarray:
+def blank_sheet(dims=(40, 8, 6), legacy=False, form="ck", ids=None) -> np.ndarray:
     buf = io.BytesIO()
-    sheet.render_pdf(buf)
+    sheet.render_pdf(buf, dims=dims, form=form, ids=ids)
     doc = pymupdf.open(stream=buf.getvalue(), filetype="pdf")
     pix = doc[0].get_pixmap(dpi=DPI)
     img = np.frombuffer(pix.samples, np.uint8).reshape(pix.h, pix.w, pix.n)[:, :, :3]
-    return cv2.cvtColor(img, cv2.COLOR_RGB2BGR).copy()
+    img = cv2.cvtColor(img, cv2.COLOR_RGB2BGR).copy()
+    if legacy:  # phiếu các phiên bản cũ: không có dải mã mẫu phiếu
+        k = DPI / 25.4
+        cv2.rectangle(img, (int(45 * k), int(281 * k)), (int(160 * k), int(289 * k)), (255, 255, 255), -1)
+    return img
 
 
 def fill(img, pt_mm, rng, strength=1.0):
@@ -117,3 +121,79 @@ if __name__ == "__main__":
     for seed, rot in [(1, 0), (2, 2), (3, 1), (4, 3), (5, 0)]:
         errors, sc, res = run_case(seed, rot)
         print(seed, rot, "OK" if not errors else errors, sc["total"])
+
+
+def fill_answers(img, lay, rng, n1, n2, n3):
+    """Tô ngẫu nhiên đáp án cho đủ số câu của mẫu phiếu; trả về đáp án đã tô."""
+    p1 = []
+    for q in range(n1):
+        a = rng.choice("ABCD")
+        fill(img, lay["p1"][q]["ABCD".index(a)], rng, rng.uniform(0.75, 1.0))
+        p1.append(a)
+    p2 = []
+    for q in range(n2):
+        row = [rng.choice("ĐS") for _ in range(4)]
+        for k, v in enumerate(row):
+            fill(img, lay["p2"][q][k][0 if v == "Đ" else 1], rng)
+        p2.append(row)
+    pool = ["4", "-0,5", "3", "12", "0,17", "80", "-12", "2025", "1,5"]
+    p3 = [rng.choice(pool) for _ in range(n3)]
+    for q, ans in enumerate(p3):
+        for c, ch in enumerate(ans):
+            fill(img, lay["p3"][q][c][ch], rng)
+    return p1, p2, p3
+
+
+def test_templates():
+    """Mọi mẫu phiếu (chỉ Phần I, I–II, I–II–III, số câu tùy chọn) đều đọc đúng mẫu và đáp án."""
+    cases = [((12, 4, 6), 0), ((18, 4, 6), 1), ((24, 4, 0), 2), ((40, 0, 0), 3), ((10, 0, 0), 0),
+             ((0, 0, 6), 1), ((15, 0, 3), 0), ((30, 8, 0), 2), ((1, 1, 1), 0)]
+    for i, (dims, rot) in enumerate(cases):
+        rng = random.Random(100 + i)
+        img = blank_sheet(dims)
+        lay = sheet.layout(*dims)
+        p1, p2, p3 = fill_answers(img, lay, rng, *dims)
+        for c, d in enumerate("123456"):
+            fill(img, lay["sbd"][c][int(d)], rng)
+        for c, d in enumerate("207"):
+            fill(img, lay["made"][c][int(d)], rng)
+        data, _ = simulate_photo(img, rng, rot)
+        res = omr.read_sheet(omr.load_image(data))
+        assert res.dims == dims, (dims, res.dims)
+        assert (res.sbd, res.made) == ("123456", "207"), dims
+        assert res.p1 == p1 and res.p2 == p2 and res.p3 == p3, (dims, res.p1, p1, res.p2, p2, res.p3, p3)
+        key = {"mcq": p1, "tf": ["".join(r) for r in p2], "short": p3}
+        sc = score(res.to_dict(), key, get_subject("toan"))
+        assert sc["n_p1_correct"] == dims[0] and sc["n_p3_correct"] == dims[2]
+        omr.annotate(res, key, sc)
+
+
+def test_forms_and_ids():
+    """Các loại phiếu (tốt nghiệp: SBD 8 số, mã đề 4 số; cuối kì; thường xuyên) đều đọc đúng."""
+    cases = [("tn", (40, 8, 6), None, "01234567", "0102"), ("ck", (12, 4, 6), (6, 4), "123456", "0207"),
+             ("tx", (10, 0, 0), None, "000031", "101"), ("gk", (24, 4, 0), (8, 3), "45001234", "312")]
+    for i, (form, dims, ids, sbd, made) in enumerate(cases):
+        rng = random.Random(900 + i)
+        img = blank_sheet(dims, form=form, ids=ids)
+        F = sheet.FORMS[form]
+        lay = sheet.layout(*dims, *(ids or (F["sbd"], F["made"])))
+        p1, p2, p3 = fill_answers(img, lay, rng, *dims)
+        for c, d in enumerate(sbd):
+            fill(img, lay["sbd"][c][int(d)], rng)
+        for c, d in enumerate(made):
+            fill(img, lay["made"][c][int(d)], rng)
+        data, _ = simulate_photo(img, rng, i % 4)
+        res = omr.read_sheet(omr.load_image(data))
+        assert (res.sbd, res.made, res.dims) == (sbd, made, dims), (form, res.sbd, res.made, res.dims)
+        assert res.p1 == p1 and res.p2 == p2 and res.p3 == p3, form
+
+
+def test_legacy_sheet():
+    """Phiếu chung in từ phiên bản cũ (không có dải mã) vẫn chấm như mẫu 40-8-6."""
+    rng = random.Random(7)
+    img = blank_sheet(legacy=True)
+    lay = sheet.layout()
+    p1, p2, p3 = fill_answers(img, lay, rng, 40, 8, 6)
+    data, _ = simulate_photo(img, rng, 0)
+    res = omr.read_sheet(omr.load_image(data))
+    assert res.dims == (40, 8, 6) and res.p1 == p1 and res.p2 == p2 and res.p3 == p3

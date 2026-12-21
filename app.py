@@ -59,7 +59,7 @@ app.state.port = None          # cổng thật (desktop.py gán)
 app.state.shutdown = None      # hàm tắt máy chủ (desktop.py gán)
 
 LOCAL_HOSTS = {"127.0.0.1", "::1", "localhost", "testclient"}
-PUBLIC_API = {"/api/info", "/api/subjects", "/api/sheet.pdf", "/api/qr", "/api/downloads",
+PUBLIC_API = {"/api/info", "/api/subjects", "/api/sheet.pdf", "/api/template.docx", "/api/qr", "/api/downloads",
               "/api/auth/login", "/api/auth/register", "/api/auth/logout", "/api/me"}
 
 
@@ -177,12 +177,50 @@ def subjects():
     return [s.to_dict() for s in SUBJECTS.values()]
 
 
+def _dims(n1, n2, n3) -> tuple:
+    from smartshuffle.sheet import clamp_dims
+    try:
+        return clamp_dims(n1, n2, n3)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+def _ascii(s: str) -> str:
+    import unicodedata
+    s = unicodedata.normalize("NFD", s.replace("Đ", "D").replace("đ", "d"))
+    return "".join(ch for ch in s if ch.isalnum() and ord(ch) < 128) or "Mon"
+
+
 @app.get("/api/sheet.pdf")
-def sheet_pdf(copies: int = 1, school: str = "", subtitle: str = ""):
+def sheet_pdf(copies: int = 1, school: str = "", subtitle: str = "", subject: str = "",
+              n1: int = 40, n2: int = 8, n3: int = 6, form: str = "ck", sbd: int = 0, made: int = 0,
+              download: bool = False):
+    """Phiếu tô trắc nghiệm: loại kiểm tra (tn|ck|gk|tx), số câu từng phần, số chữ số SBD/mã đề."""
+    from smartshuffle.sheet import FORMS
+    d = _dims(n1, n2, n3)
+    form = form if form in FORMS else "ck"
+    ids = (sbd or FORMS[form]["sbd"], made or FORMS[form]["made"])
     buf = io.BytesIO()
-    render_pdf(buf, copies=max(1, min(copies, 200)), school=school[:120], subtitle=subtitle[:160])
+    render_pdf(buf, copies=max(1, min(copies, 200)), school=school[:120], subtitle=subtitle[:160],
+               dims=d, subject=subject[:60], form=form, ids=ids)
+    name = f"Phieu_{_ascii(subject) + '_' if subject else ''}{'-'.join(map(str, d))}.pdf"
     return Response(buf.getvalue(), media_type="application/pdf",
-                    headers={"Content-Disposition": 'inline; filename="Phieu_tra_loi.pdf"'})
+                    headers={"Content-Disposition": f'{"attachment" if download else "inline"}; filename="{name}"'})
+
+
+@app.get("/api/template.docx")
+def template_docx(subject: str = "toan", n1: int = 12, n2: int = 4, n3: int = 6,
+                  mcq_point: float | None = None, short_point: float | None = None):
+    """Khung đề gốc (Word) đúng cấu trúc để giáo viên soạn rồi tải lên xáo đề."""
+    from smartshuffle.templates import make_template_docx
+    if subject not in SUBJECTS:
+        raise HTTPException(400, "Môn học không hợp lệ")
+    d = _dims(n1, n2, n3)
+    buf = io.BytesIO()
+    make_template_docx(buf, SUBJECTS[subject], *d, mcq_point=mcq_point, short_point=short_point)
+    name = f"Khung_de_{_ascii(SUBJECTS[subject].name)}_{'-'.join(map(str, d))}.docx"
+    return Response(buf.getvalue(), headers={"Content-Disposition": f'attachment; filename="{name}"'},
+                    media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
 
 
 @app.post("/api/shutdown")

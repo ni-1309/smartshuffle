@@ -35,9 +35,12 @@ class SheetResult:
     p3: list[str]                 # chuỗi đáp án, '' hoặc 'X'
     fills: dict = field(default_factory=dict)
     warped: np.ndarray | None = None
+    dims: tuple = (40, 8, 6)          # mẫu phiếu (số câu Phần I, II, III) đọc từ dải mã
+    ids: tuple = (6, 3)               # số chữ số SBD, mã đề
 
     def to_dict(self) -> dict:
-        return {"sbd": self.sbd, "made": self.made, "p1": self.p1, "p2": self.p2, "p3": self.p3}
+        return {"sbd": self.sbd, "made": self.made, "p1": self.p1, "p2": self.p2, "p3": self.p3,
+                "sheet": list(self.dims) + list(self.ids)}
 
 
 # ---------------------------------------------------------------- tiền xử lý
@@ -193,11 +196,23 @@ def _choose(values: list[float]) -> list[int]:
     return [i for i, v in enumerate(values) if v >= max(FILL_MIN, FILL_REL * m)]
 
 
+def read_template(dark: np.ndarray) -> tuple:
+    """Đọc dải mã mẫu phiếu ở mép dưới; phiếu cũ không có dải mã → mẫu chung 40-8-6."""
+    hs = sheet.CODE_SIZE / 2 * 0.7
+    bits = [1 if _box_dark(dark, x, y, hs) > 0.5 else 0 for (x, y) in sheet.layout()["code"]]
+    try:
+        dims = sheet.decode_bits(bits)
+    except ValueError:
+        raise OMRError("Không đọc được mã mẫu phiếu (dải ô vuông nhỏ ở mép dưới bị che hoặc mờ).")
+    return dims or (40, 8, 6, 6, 3)
+
+
 def read_sheet(img: np.ndarray) -> SheetResult:
     warped = warp(img)
     gray = cv2.cvtColor(warped, cv2.COLOR_BGR2GRAY)
     dark = _dark_map(gray)
-    lay = sheet.layout()
+    tpl = read_template(dark)
+    lay = sheet.layout(*tpl)
     fills: dict = {}
 
     def digits(name):
@@ -246,7 +261,7 @@ def read_sheet(img: np.ndarray) -> SheetResult:
         p3.append("X" if bad else s)
         fills["p3"].append(qf)
 
-    return SheetResult(sbd, made, p1, p2, p3, fills, warped)
+    return SheetResult(sbd, made, p1, p2, p3, fills, warped, tuple(tpl[:3]), tuple(tpl[3:]))
 
 
 # ---------------------------------------------------------------- vẽ kết quả
@@ -256,7 +271,7 @@ GREEN, RED, BLUE = (40, 170, 40), (30, 30, 220), (220, 120, 0)
 def annotate(res: SheetResult, key: dict | None, detail: dict | None) -> str:
     """Vẽ kết quả lên ảnh đã nắn; trả về JPEG base64."""
     img = res.warped.copy()
-    lay = sheet.layout()
+    lay = sheet.layout(*res.dims, *res.ids)
     r = int(sheet.R * PX) + 3
 
     def circ(pt, color, th=3):
@@ -290,10 +305,10 @@ def annotate(res: SheetResult, key: dict | None, detail: dict | None) -> str:
             if i >= len(lay["p3"]):
                 continue
             ok = detail and detail.get("p3_ok") and detail["p3_ok"][i]
-            x = (sheet.P3_X0 + i * sheet.P3_W + 1) * PX
-            cv2.rectangle(img, (int(x), int(196 * PX)), (int(x + (sheet.P3_W - 2) * PX), int(265 * PX)),
+            x0, y0, x1, y1 = lay["p3box"][i]
+            cv2.rectangle(img, (int(x0 * PX), int(y0 * PX)), (int(x1 * PX), int(y1 * PX)),
                           GREEN if ok else RED, 3)
-            cv2.putText(img, f"DA: {ans}", (int(x + 8), int(268.5 * PX)), cv2.FONT_HERSHEY_SIMPLEX,
+            cv2.putText(img, f"DA: {ans}", (int(x0 * PX + 8), int((y1 + 3.5) * PX)), cv2.FONT_HERSHEY_SIMPLEX,
                         0.8, GREEN if ok else RED, 2)
     if detail:
         cv2.putText(img, f"SBD {res.sbd}  Ma de {res.made}  Diem: {detail.get('total', 0):.2f}",

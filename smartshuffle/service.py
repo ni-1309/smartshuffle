@@ -154,7 +154,12 @@ def generate(ws: Workspace, token: str, subject_code: str, opts: ShuffleOptions,
     files.append("Bang_dap_an.docx")
     _keys_xlsx(versions, bank, os.path.join(folder, "Bang_dap_an.xlsx"))
     files.append("Bang_dap_an.xlsx")
-    render_pdf(os.path.join(folder, "Phieu_tra_loi.pdf"), copies=1,
+    k0 = versions[0].key()
+    dims = sheet_dims(len(k0[MCQ]), len(k0[TF]), len(k0[SHORT]))
+    form = "tn" if "TỐT NGHIỆP" in info.exam_title.upper() else ("gk" if "GIỮA" in info.exam_title.upper() else "ck")
+    if form == "tn":   # thi tốt nghiệp: phiếu chung mọi môn theo mẫu của Bộ (40-8-6)
+        dims = (40, 8, 6)
+    render_pdf(os.path.join(folder, "Phieu_tra_loi.pdf"), copies=1, dims=dims, subject=info.subject_name, form=form,
                subtitle=f"{info.exam_title} – Môn {info.subject_name}", school=info.school)
     files.append("Phieu_tra_loi.pdf")
 
@@ -272,7 +277,9 @@ def grade_image(ws: Workspace, exam_id: str, data: bytes, filename: str = "", fo
     except omr.OMRError as e:
         return {"ok": False, "file": filename, "error": str(e)}
     code = forced_code or res.made
-    version = next((v for v in meta["versions"] if v["code"] == code), None)
+    version = find_version(meta["versions"], code)
+    if version:
+        code = version["code"]
     out = {"ok": True, "file": filename, "sbd": res.sbd, "made": res.made, "answers": res.to_dict()}
     if version is None:
         out["warning"] = (f"Mã đề đọc được '{res.made}' không có trong bộ đề "
@@ -282,6 +289,9 @@ def grade_image(ws: Workspace, exam_id: str, data: bytes, filename: str = "", fo
         return out
     detail = score(res.to_dict(), version["key"], subject)
     out.update(detail)
+    short = sheet_shortage(res.dims, version["key"])
+    if short:
+        out["warning"] = short
     out["code_used"] = code
     out["key"] = version["key"]
     out["image"] = omr.annotate(res, version["key"], detail)
@@ -291,6 +301,33 @@ def grade_image(ws: Workspace, exam_id: str, data: bytes, filename: str = "", fo
                    | {"time": time.strftime("%Y-%m-%d %H:%M:%S")})
     _save_results(ws, exam_id, results)
     return out
+
+
+def same_code(a: str, b: str) -> bool:
+    """Mã đề trên phiếu có thể 3 hoặc 4 chữ số: '0101' trùng '101'."""
+    a, b = str(a or "").strip(), str(b or "").strip()
+    if a == b:
+        return True
+    return a.isdigit() and b.isdigit() and int(a) == int(b)
+
+
+def find_version(versions: list[dict], code: str):
+    return next((v for v in versions if same_code(v["code"], code)), None)
+
+
+def sheet_dims(n1: int, n2: int, n3: int) -> tuple:
+    """Mẫu phiếu vừa đủ cho đề (không vượt giới hạn của phiếu)."""
+    from .sheet import MAX_N
+    d = tuple(min(n, m) for n, m in zip((n1, n2, n3), MAX_N))
+    return d if any(d) else (40, 8, 6)
+
+
+def sheet_shortage(dims, key: dict) -> str:
+    need = (len(key.get(MCQ, [])), len(key.get(TF, [])), len(key.get(SHORT, [])))
+    if any(n > d for n, d in zip(need, dims)):
+        return (f"Phiếu là mẫu {'-'.join(map(str, dims))} nhưng đề cần {'-'.join(map(str, need))} câu: "
+                "các câu không có trên phiếu được tính sai. Hãy dùng đúng mẫu phiếu của đề.")
+    return ""
 
 
 def delete_result(ws: Workspace, exam_id: str, sbd: str):

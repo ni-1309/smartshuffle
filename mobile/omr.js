@@ -7,7 +7,7 @@
  */
 (function (global) {
   "use strict";
-  const L = () => global.SS_LAYOUT;
+  const LY = () => global.SSLayout, K = () => global.SSLayout.C;
   const FILL_MIN = 0.42, FILL_REL = 0.62, DARK_RATIO = 0.68, MAX_DIM = 1800;
 
   class OMRError extends Error {}
@@ -248,7 +248,8 @@
 
   // ---------------------------------------------------------------- đọc phiếu
   function read(canvas) {
-    const lay = L();
+    const C = K();
+    const lay = { page: C.PAGE, markers: C.MARKERS, orient: C.ORIENT, orientSize: C.ORIENT_SIZE, R: C.R };
     const img = toGray(canvas);
     const I = integral(img);
     const pts = findMarkers(img, I);
@@ -266,10 +267,16 @@
     }
     if (bestScore < 0.4) throw new OMRError("Không xác định được chiều của phiếu (ô vuông nhỏ cạnh góc trên-trái bị mờ/che).");
     const { map, S } = best;
+    // mẫu phiếu: đọc dải mã ở mép dưới (phiếu cũ không có dải mã → mẫu chung 40-8-6)
+    const bits = LY().layout().code.map(([x, y]) => (S.square(x, y, C.CODE_SIZE / 2 * 0.7) > 0.5 ? 1 : 0));
+    let dims;
+    try { dims = LY().decodeBits(bits) || [40, 8, 6, 6, 3]; }
+    catch (e) { throw new OMRError("Không đọc được mã mẫu phiếu (dải ô vuông nhỏ ở mép dưới bị che hoặc mờ)."); }
+    Object.assign(lay, LY().layout(...dims));
     const rIn = lay.R * 0.62;
     const f = ([x, y]) => S.circle(x, y, rIn);
     const digits = cols => cols.map(col => { const ch = choose(col.map(f)); return ch.length === 1 ? String(ch[0]) : ch.length ? "*" : "?"; }).join("");
-    const res = { sbd: digits(lay.sbd), made: digits(lay.made), p1: [], p2: [], p3: [] };
+    const res = { sbd: digits(lay.sbd), made: digits(lay.made), p1: [], p2: [], p3: [], sheet: dims };
     for (const q of lay.p1) { const ch = choose(q.map(f)); res.p1.push(!ch.length ? "" : ch.length === 1 ? "ABCD"[ch[0]] : "X"); }
     for (const q of lay.p2) res.p2.push(q.map(pair => { const ch = choose(pair.map(f)); return !ch.length ? "" : ch.length === 1 ? "ĐS"[ch[0]] : "X"; }));
     for (const q of lay.p3) {
@@ -280,11 +287,10 @@
       }
       res.p3.push(bad ? "X" : s);
     }
-    return { result: res, map, pxPerMm, canvas };
+    return { result: res, map, pxPerMm, canvas, layout: lay };
   }
 
   // ---------------------------------------------------------------- tính điểm (giống grading.py)
-  const TF = { 0: 0, 1: 0.1, 2: 0.25, 3: 0.5, 4: 1 };
   const num = s => { const v = parseFloat(String(s).replace(",", ".")); return isNaN(v) || !/^-?[0-9]*[.,]?[0-9]+$/.test(String(s)) ? null : v; };
   function shortEqual(got, want) {
     if (!got || got === "X" || !want) return false;
@@ -293,13 +299,16 @@
     const a = num(g), b = num(w);
     return a !== null && b !== null && Math.abs(a - b) < 1e-9;
   }
+  /** subj: {mcq_point, short_point, tf_points:[1 ý,2 ý,3 ý,4 ý]} – mặc định theo quy chế 2025. */
   function score(ans, key, subj) {
+    const tfp = subj.tf_points || [0.1, 0.25, 0.5, 1];
+    const TF = c => (c ? tfp[c - 1] : 0);
     const p1_ok = key.mcq.map((a, i) => ans.p1[i] === a);
     const p2_counts = key.tf.map((s, i) => [...s].filter((ch, j) => (ans.p2[i] || [])[j] === ch).length);
     const p3_ok = key.short.map((a, i) => shortEqual(ans.p3[i] || "", a));
     const r2 = x => Math.round(x * 100) / 100;
     const s1 = p1_ok.filter(Boolean).length * subj.mcq_point;
-    const s2 = p2_counts.reduce((s, c) => s + TF[c], 0);
+    const s2 = p2_counts.reduce((s, c) => s + TF(c), 0);
     const s3 = p3_ok.filter(Boolean).length * subj.short_point;
     return { p1_ok, p2_counts, p3_ok, score_p1: r2(s1), score_p2: r2(s2), score_p3: r2(s3), total: r2(s1 + s2 + s3),
              n_p1_correct: p1_ok.filter(Boolean).length, n_p3_correct: p3_ok.filter(Boolean).length };
@@ -307,7 +316,7 @@
 
   // ---------------------------------------------------------------- vẽ kết quả
   function annotate(out, key, detail) {
-    const lay = L(), { canvas, map, pxPerMm } = out, res = out.result;
+    const { canvas, map, pxPerMm } = out, res = out.result, lay = out.layout;
     const c = document.createElement("canvas");
     c.width = canvas.width; c.height = canvas.height;
     const ctx = c.getContext("2d");
@@ -333,8 +342,8 @@
       key.short.forEach((a, i) => {
         if (i >= lay.p3.length) return;
         const ok = detail && detail.p3_ok[i];
-        const x0 = lay.p3Box.x0 + i * lay.p3Box.w + 1, x1 = x0 + lay.p3Box.w - 2;
-        const quad = [[x0, 196], [x1, 196], [x1, 265], [x0, 265]].map(([x, y]) => map(x, y));
+        const [x0, y0, x1, y1] = lay.p3box[i];
+        const quad = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => map(x, y));
         ctx.beginPath(); quad.forEach(([u, v], j) => (j ? ctx.lineTo(u, v) : ctx.moveTo(u, v))); ctx.closePath();
         ctx.strokeStyle = ok ? G : RD; ctx.lineWidth = 3; ctx.stroke();
       });
