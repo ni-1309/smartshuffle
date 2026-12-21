@@ -3,7 +3,7 @@
  * Chấm hoàn toàn offline; chỉ cần mạng khi tải đáp án / gửi kết quả về máy tính. */
 (function () {
   "use strict";
-  const APP_VERSION = "1.1.0";
+  const APP_VERSION = "1.2.0";
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const fmt = x => (x ?? 0).toLocaleString("vi-VN", { maximumFractionDigits: 2 });
@@ -19,9 +19,9 @@
 
   // ---------------------------------------------------------------- khởi động
   if (servedByDesktop && !conn.server) conn.server = location.origin;
-  const pairMatch = location.hash.match(/pair=(\d{6})/);
+  const pairMatch = location.hash.match(/pair=([A-Za-z0-9]{6,8})/);
   if (pairMatch) {
-    conn = { server: servedByDesktop ? location.origin : conn.server, pin: pairMatch[1] };
+    conn = { server: servedByDesktop ? location.origin : conn.server, pin: pairMatch[1].toUpperCase() };
     store.set("conn", conn);
     history.replaceState(null, "", location.pathname);
   }
@@ -40,7 +40,7 @@
 
   // ---------------------------------------------------------------- kết nối máy tính
   async function call(path, opts = {}) {
-    if (!conn.server) throw new Error("Chưa nhập địa chỉ máy tính (tab Kết nối).");
+    if (!conn.server) throw new Error("Chưa kết nối tài khoản (tab Kết nối).");
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
     try {
       const r = await fetch(conn.server.replace(/\/+$/, "") + path, {
@@ -50,7 +50,7 @@
       if (!r.ok) throw new Error(data.detail || `Lỗi ${r.status}`);
       return data;
     } catch (e) {
-      if (e.name === "AbortError" || e instanceof TypeError) throw new Error("Không kết nối được máy tính. Kiểm tra cùng Wi-Fi, địa chỉ, và phần mềm SmartShuffle đang mở.");
+      if (e.name === "AbortError" || e instanceof TypeError) throw new Error("Không kết nối được máy chủ. Kiểm tra mạng và địa chỉ (bản máy tính: cùng Wi-Fi và phần mềm đang mở).");
       throw e;
     } finally { clearTimeout(t); }
   }
@@ -59,19 +59,23 @@
     try {
       await call("/api/m/ping");
       await call("/api/m/exams").then(list => { mergeExams(list); });
-      el.textContent = "● Đã nối máy tính"; el.className = "conn on";
+      el.textContent = "● Đã kết nối"; el.className = "conn on";
       return true;
     } catch (e) {
-      el.textContent = "● Chưa nối máy tính"; el.className = "conn off";
+      el.textContent = "● Chưa kết nối"; el.className = "conn off";
       if (!silent) throw e;
       return false;
     }
   }
   $("#saveConn").onclick = async () => {
-    let s = $("#server").value.trim();
-    if (s && !/^https?:\/\//.test(s)) s = "http://" + s;
-    if (s && !/:\d+/.test(s.replace(/^https?:\/\//, ""))) s += ":8765";
-    conn = { server: s, pin: $("#pin").value.trim() };
+    let s = $("#server").value.trim(), pin = $("#pin").value.trim().toUpperCase();
+    const link = s.match(/^(https?:\/\/[^/#]+)(?:\/m\/?)?#pair=([A-Za-z0-9]{6,8})/);   // dán cả đường dẫn ghép nối
+    if (link) { s = link[1]; pin = link[2].toUpperCase(); }
+    s = s.replace(/\/m\/?$/, "").replace(/\/+$/, "");
+    if (s && !/^https?:\/\//.test(s)) s = (/^(\d+\.){3}\d+(:\d+)?$/.test(s) ? "http://" : "https://") + s;
+    if (/^http:\/\/(\d+\.){3}\d+$/.test(s)) s += ":8765";      // bản máy tính trong mạng Wi-Fi
+    conn = { server: s, pin };
+    $("#pin").value = pin;
     store.set("conn", conn);
     $("#server").value = s;
     $("#connMsg").innerHTML = `<div class="msg">Đang kiểm tra…</div>`;
@@ -99,7 +103,7 @@
   $("#exam").onchange = () => store.set("lastExam", $("#exam").value);
   $("#syncExams").onclick = async () => {
     const btn = $("#syncExams"); btn.disabled = true;
-    try { const list = await call("/api/m/exams"); const n = mergeExams(list); toast(`Đã tải ${n} bộ đề từ máy tính.`, "ok"); }
+    try { const list = await call("/api/m/exams"); const n = mergeExams(list); toast(`Đã tải ${n} bộ đề.`, "ok"); }
     catch (e) { toast(e.message, "err"); }
     btn.disabled = false; renderExams();
   };
@@ -208,7 +212,7 @@
     try {
       await call(`/api/m/results/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify(rs.map(({ synced, ...r }) => r)) });
       rs.forEach(r => (r.synced = true)); store.set("results", results);
-      if (!quiet) toast(`Đã gửi ${rs.length} kết quả về máy tính.`, "ok");
+      if (!quiet) toast(`Đã gửi ${rs.length} kết quả.`, "ok");
     } catch (e) { if (!quiet) toast(e.message, "err"); }
     if (!$("#v-kq").classList.contains("hidden")) renderResults();
   }
@@ -244,6 +248,13 @@
     d.style.cssText = "position:fixed;left:12px;right:12px;bottom:80px;z-index:9;box-shadow:0 4px 16px rgba(0,0,0,.15)";
     d.textContent = text; document.body.appendChild(d); setTimeout(() => d.remove(), 3500);
   }
+
+  // nút "Cài ứng dụng" (Android/Chrome) khi mở bản web qua HTTPS
+  let installEvt = null;
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; $("#installBtn").classList.remove("hidden"); });
+  $("#installBtn").onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("#installBtn").classList.add("hidden"); };
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (!isNative && !standalone && /iPhone|iPad/.test(navigator.userAgent)) $("#iosHint").classList.remove("hidden");
 
   fillExamSelects();
   if (conn.server && conn.pin) checkConn(true);

@@ -21,9 +21,10 @@
   .card h2 { margin:0 0 10px; font-size:16px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px 14px; }
   label { display:block; font-size:13px; color:var(--muted); margin-bottom:3px; }
-  input[type=text], input[type=number], select { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:7px; font:inherit; background:#fff; }
+  input[type=text], input[type=number], input[type=email], input[type=password], select { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:7px; font:inherit; background:#fff; }
   .check { display:flex; align-items:center; gap:8px; color:var(--ink); font-size:14px; margin:4px 0; }
   .btn { background:var(--brand); color:#fff; border:0; border-radius:8px; padding:10px 16px; font:inherit; font-weight:600; cursor:pointer; }
+  a.btn { display:inline-block; text-decoration:none; margin:3px 2px; }
   .btn:disabled { opacity:.5; cursor:default; }
   .btn.secondary { background:var(--brand2); color:var(--brand); }
   .btn.danger { background:#fdecec; color:var(--bad); }
@@ -53,6 +54,17 @@
   .row { display:flex; gap:10px; flex-wrap:wrap; align-items:end; }
   .spinner { display:inline-block; width:16px; height:16px; border:2px solid #fff; border-right-color:transparent; border-radius:50%; animation:spin .8s linear infinite; vertical-align:-3px; }
   @keyframes spin { to { transform:rotate(360deg); } }
+  .landing-hero { background:linear-gradient(135deg,#1f5fad,#2b7bd8); color:#fff; border-radius:14px; padding:28px 24px; margin-bottom:14px; }
+  .landing-hero h2 { margin:0 0 8px; font-size:26px; } .landing-hero p { margin:0; opacity:.92; max-width:720px; }
+  .feat { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin-bottom:14px; }
+  .feat div { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px; font-size:14px; }
+  .feat b { display:block; font-size:15px; margin-bottom:4px; }
+  .auth { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; }
+  .dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
+  .dl .card { text-align:center; margin:0; } .dl img { width:180px; height:180px; border:1px solid var(--line); border-radius:8px; }
+  .dl h3 { margin:6px 0; font-size:16px; } .dl p { font-size:13px; color:var(--muted); min-height:54px; }
+  .userbox { margin-left:auto; display:flex; gap:8px; align-items:center; font-size:14px; }
+  .userbox .btn { padding:6px 12px; }
   @media (max-width:640px) { .result { grid-template-columns:1fr; } main { padding:10px; } }
 </style>
 </head>
@@ -60,15 +72,67 @@
 <header>
   <h1>SmartShuffle</h1>
   <span>Xáo đề thông minh · Cấu trúc đề tốt nghiệp THPT (GDPT 2018) · Chấm bài bằng điện thoại</span>
-  <button id="quitBtn" class="btn secondary hidden" style="margin-left:auto;padding:6px 12px">⏻ Thoát</button>
+  <div class="userbox">
+    <span id="userName"></span>
+    <button id="logoutBtn" class="btn secondary hidden">Đăng xuất</button>
+    <button id="quitBtn" class="btn secondary hidden">⏻ Thoát</button>
+  </div>
 </header>
+
+<!-- ============ TRANG GIỚI THIỆU / ĐĂNG NHẬP (bản web) ============ -->
+<main id="landingView" class="hidden">
+  <div class="landing-hero">
+    <h2>Xáo đề thông minh cho giáo viên THPT</h2>
+    <p>Tạo và xáo đề trắc nghiệm theo cấu trúc đề tốt nghiệp từ 2025 (GDPT 2018), in đề và phiếu trả lời,
+       chấm bài bằng camera điện thoại – miễn phí, ngay trên trình duyệt.</p>
+  </div>
+  <div class="feat">
+    <div><b>📄 Xáo đề từ file Word</b>Giữ nguyên công thức, hình ảnh, bảng. Đảo câu, đảo phương án, cân bằng đáp án, nhóm câu đọc hiểu.</div>
+    <div><b>🖨️ In đề & phiếu</b>Xuất Word/PDF đúng mẫu đề thi: tiêu đề, mã đề, Phần I–II–III, bảng đáp án, phiếu trả lời A4.</div>
+    <div><b>📱 Chấm bằng điện thoại</b>Chụp phiếu là có điểm, không cần mạng khi chấm. Kết quả tự đồng bộ về tài khoản.</div>
+    <div><b>📊 Thống kê & Excel</b>Bảng điểm theo lớp, điểm từng phần, xuất Excel.</div>
+  </div>
+  <div class="auth">
+    <div class="card">
+      <h2>Đăng nhập</h2>
+      <label>Email</label><input type="text" id="li_email" autocomplete="username">
+      <label style="margin-top:8px">Mật khẩu</label><input type="password" id="li_pw" autocomplete="current-password">
+      <div style="margin-top:12px"><button class="btn" id="loginBtn">Đăng nhập</button></div>
+      <div id="li_msg"></div>
+    </div>
+    <div class="card" id="regCard">
+      <h2>Tạo tài khoản giáo viên</h2>
+      <div class="grid">
+        <div><label>Họ và tên</label><input type="text" id="rg_name"></div>
+        <div><label>Trường</label><input type="text" id="rg_school" placeholder="THPT …"></div>
+      </div>
+      <label style="margin-top:8px">Email</label><input type="text" id="rg_email" autocomplete="username">
+      <label style="margin-top:8px">Mật khẩu (ít nhất 8 ký tự)</label><input type="password" id="rg_pw" autocomplete="new-password">
+      <div id="rg_inviteBox" class="hidden"><label style="margin-top:8px">Mã mời</label><input type="text" id="rg_invite"></div>
+      <div style="margin-top:12px"><button class="btn" id="regBtn">Tạo tài khoản</button></div>
+      <div id="rg_msg"></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h2>⬇ Tải ứng dụng</h2>
+    <div class="dl" id="dlLanding"></div>
+  </div>
+  <div class="card">
+    <h2>Phiếu trả lời mẫu</h2>
+    <p>In phiếu trả lời dùng chung cho mọi môn (không cần đăng nhập): <a href="/api/sheet.pdf" target="_blank">Tải phiếu trả lời (PDF)</a>.</p>
+  </div>
+</main>
+
+<div id="appView" class="hidden">
 <nav>
   <button data-tab="tao" class="active">① Xáo đề</button>
   <button data-tab="phieu">② Phiếu trả lời</button>
   <button data-tab="cham">③ Chấm bài</button>
   <button data-tab="kho">Bộ đề đã tạo</button>
   <button data-tab="dt">📱 Điện thoại</button>
+  <button data-tab="tai">⬇ Tải ứng dụng</button>
   <button data-tab="hd">Hướng dẫn soạn đề</button>
+  <button data-tab="tk" id="tkTab">👤 Tài khoản</button>
 </nav>
 <main>
 
@@ -177,17 +241,47 @@
     <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start">
       <img id="qr" alt="Mã QR" style="width:220px;height:220px;border:1px solid var(--line);border-radius:8px">
       <div style="flex:1;min-width:260px">
-        <p><b>Cách 1 – Không cần cài đặt (Android & iPhone):</b> mở Camera trên điện thoại, quét mã QR bên cạnh.
-           Ứng dụng chấm bài mở trong trình duyệt, tự ghép nối. Chọn “Thêm vào màn hình chính” để dùng như ứng dụng.</p>
-        <p><b>Cách 2 – Ứng dụng Android (APK):</b> cài file <code>SmartShuffle-ChamBai.apk</code>, vào tab <b>Kết nối</b> và nhập:</p>
-        <div class="stats"><div class="stat" style="min-width:230px"><b id="srv" style="font-size:16px">…</b>Địa chỉ máy tính</div>
-             <div class="stat"><b id="pinv">……</b>Mã PIN</div></div>
-        <p style="font-size:13px;color:var(--muted)">Điện thoại và máy tính phải dùng chung mạng Wi-Fi. Nếu Windows hỏi quyền tường lửa, chọn “Allow”.
-           Khi chấm, điện thoại tự nhận dạng phiếu (không cần mạng); kết quả tự gửi về máy tính khi có kết nối.</p>
-        <div class="row"><button class="btn secondary" id="pinReset">Đổi mã PIN</button>
+        <p><b>Cách 1 – Quét mã QR (Android & iPhone):</b> mở Camera trên điện thoại, quét mã QR bên cạnh.
+           Ứng dụng chấm bài mở ra và <b>tự kết nối với tài khoản của bạn</b>. Chọn “Cài ứng dụng” / “Thêm vào MH chính” để dùng như ứng dụng.</p>
+        <p><b>Cách 2 – Ứng dụng Android (APK)</b> (tải ở mục <a href="#" onclick="showTab('tai');return false">⬇ Tải ứng dụng</a>): mở tab <b>Kết nối</b> trong app và nhập:</p>
+        <div class="stats"><div class="stat" style="min-width:230px"><b id="srv" style="font-size:16px">…</b><span id="srvLabel">Địa chỉ</span></div>
+             <div class="stat"><b id="pinv">……</b>Mã kết nối</div></div>
+        <p style="font-size:13px;color:var(--muted)" id="pairNote">Khi chấm, điện thoại tự nhận dạng phiếu (không cần mạng); kết quả tự gửi lên tài khoản khi có mạng.
+           Giữ bí mật mã kết nối – ai có mã này xem được đáp án trong tài khoản của bạn.</p>
+        <div class="row"><button class="btn secondary" id="pinReset">Đổi mã kết nối</button>
           <span id="otherIps" style="font-size:13px;color:var(--muted)"></span></div>
       </div>
     </div>
+  </div>
+</section>
+
+<!-- ============ TẢI ỨNG DỤNG ============ -->
+<section id="tab-tai" class="hidden">
+  <div class="card">
+    <h2>⬇ Tải ứng dụng SmartShuffle</h2>
+    <p>Quét mã QR bằng camera điện thoại để cài nhanh. Chấm bài trên điện thoại; tạo/xáo/in đề trên web hoặc phần mềm máy tính.</p>
+    <div class="dl" id="dlApp"></div>
+  </div>
+</section>
+
+<!-- ============ TÀI KHOẢN ============ -->
+<section id="tab-tk" class="hidden">
+  <div class="card">
+    <h2>Thông tin tài khoản</h2>
+    <div class="grid">
+      <div><label>Email</label><input type="text" id="tk_email" disabled></div>
+      <div><label>Họ và tên</label><input type="text" id="tk_name"></div>
+      <div><label>Trường (tự điền vào đề)</label><input type="text" id="tk_school"></div>
+    </div>
+    <div style="margin-top:12px"><button class="btn" id="tkSave">Lưu</button> <span id="tk_msg"></span></div>
+  </div>
+  <div class="card">
+    <h2>Đổi mật khẩu</h2>
+    <div class="grid">
+      <div><label>Mật khẩu hiện tại</label><input type="password" id="pw_old" autocomplete="current-password"></div>
+      <div><label>Mật khẩu mới</label><input type="password" id="pw_new" autocomplete="new-password"></div>
+    </div>
+    <div style="margin-top:12px"><button class="btn" id="pwSave">Đổi mật khẩu</button> <span id="pw_msg"></span></div>
   </div>
 </section>
 
@@ -221,11 +315,12 @@ Câu 1. Tính ...
   </div>
 </section>
 </main>
+</div><!-- /appView -->
 
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-let SUBJECTS = [], TOKEN = null;
+let SUBJECTS = [], TOKEN = null, INFO = {mode: "web"}, ME = null;
 
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 function showTab(t) {
@@ -234,9 +329,12 @@ function showTab(t) {
   if (t === "cham") loadExamSelect();
   if (t === "kho") loadExamList();
   if (t === "dt") loadPair();
+  if (t === "tai") renderDownloads("#dlApp");
+  if (t === "tk") fillAccount();
 }
 async function api(url, opts) {
   const r = await fetch(url, opts);
+  if (r.status === 401 && INFO.mode === "web" && !url.startsWith("/api/auth")) { showLanding(); throw new Error("Vui lòng đăng nhập."); }
   if (!r.ok) { let m = r.statusText; try { m = (await r.json()).detail || m; } catch {} throw new Error(m); }
   return r.json();
 }
@@ -305,7 +403,9 @@ $("#genBtn").onclick = async () => {
 };
 function filesHtml(m) {
   const f = m.files.slice().sort((a, b) => (b.endsWith(".zip") - a.endsWith(".zip")));
-  return `<div class="files">` + f.map(n => `<a class="${n.endsWith(".zip") ? "zip" : ""}" href="/api/exams/${m.id}/files/${encodeURIComponent(n)}">⬇ ${esc(n)}</a>`).join("") + `</div>`;
+  const printable = f.filter(n => /^De_\d+\.docx$/.test(n) || n === "Bang_dap_an.docx" || n === "Phieu_tra_loi.pdf" || /_DapAn_LoiGiai\.docx$/.test(n));
+  return `<div class="files"><b style="font-size:14px">Tải về:</b> ` + f.map(n => `<a class="${n.endsWith(".zip") ? "zip" : ""}" href="/api/exams/${m.id}/files/${encodeURIComponent(n)}">⬇ ${esc(n)}</a>`).join("") + `</div>` +
+    `<div class="files"><b style="font-size:14px">In trực tiếp (PDF):</b> ` + printable.map(n => `<a target="_blank" href="/api/exams/${m.id}/print/${encodeURIComponent(n)}">🖨 ${esc(n.replace(/\.(docx|pdf)$/, ""))}</a>`).join("") + `</div>`;
 }
 function keyTable(m) {
   return `<div class="tbl-wrap" style="margin-top:10px"><table><tr><th>Mã đề</th><th>Phần I</th><th>Phần II</th><th>Phần III</th></tr>` +
@@ -409,10 +509,74 @@ async function loadResults() {
 async function loadPair() {
   const p = await api("/api/pair");
   $("#qr").src = "data:image/png;base64," + p.qr; $("#srv").textContent = p.servers[0]; $("#pinv").textContent = p.pin;
+  $("#srvLabel").textContent = p.mode === "desktop" ? "Địa chỉ máy tính (cùng Wi-Fi)" : "Địa chỉ trang web";
+  if (p.mode === "desktop") $("#pairNote").textContent = "Điện thoại và máy tính phải dùng chung mạng Wi-Fi. Nếu Windows hỏi quyền tường lửa, chọn “Allow”. Khi chấm, điện thoại tự nhận dạng phiếu (không cần mạng); kết quả tự gửi về máy tính khi có kết nối.";
   $("#otherIps").textContent = p.servers.length > 1 ? "Địa chỉ khác: " + p.servers.slice(1).join(", ") : "";
 }
-$("#pinReset").onclick = async () => { if (confirm("Đổi mã PIN? Các điện thoại đã ghép nối sẽ phải nhập lại.")) { await api("/api/pair/reset", {method: "POST"}); loadPair(); } };
-api("/api/info").then(i => { if (i.desktop) $("#quitBtn").classList.remove("hidden"); });
+$("#pinReset").onclick = async () => { if (confirm("Đổi mã kết nối? Các điện thoại đã kết nối sẽ phải nhập lại mã mới.")) { await api("/api/pair/reset", {method: "POST"}); loadPair(); } };
+// ---------- tài khoản & khởi động
+function showLanding() {
+  ME = null;
+  $("#appView").classList.add("hidden"); $("#landingView").classList.remove("hidden");
+  $("#logoutBtn").classList.add("hidden"); $("#userName").textContent = "";
+  renderDownloads("#dlLanding");
+}
+function showApp(user) {
+  ME = user;
+  $("#landingView").classList.add("hidden"); $("#appView").classList.remove("hidden");
+  const web = INFO.mode === "web";
+  $("#tkTab").classList.toggle("hidden", !web);
+  $("#logoutBtn").classList.toggle("hidden", !web);
+  $("#userName").textContent = web ? (user.name || user.email) : "";
+  if (user.school) { if ($("#school").value === "TRƯỜNG THPT") $("#school").value = user.school.toUpperCase(); if (!$("#sh_school").value) $("#sh_school").value = user.school; }
+}
+async function renderDownloads(sel) {
+  const d = await (await fetch("/api/downloads")).json();
+  const qr = u => `/api/qr?text=${encodeURIComponent(u)}`;
+  $(sel).innerHTML = `
+    <div class="card"><img src="${qr(d.apk)}" alt="QR APK"><h3>📱 App chấm bài – Android</h3>
+      <p>Quét mã để tải file APK và cài đặt (cho phép “Cài ứng dụng không rõ nguồn gốc”). Chấm offline, tự đồng bộ.</p>
+      <a class="btn" href="${esc(d.apk)}">Tải APK</a></div>
+    <div class="card"><img src="${qr(d.webapp)}" alt="QR web app"><h3>🌐 App chấm bài – iPhone & mọi máy</h3>
+      <p>Quét mã để mở ứng dụng chấm bài, rồi chọn “Thêm vào MH chính” (iPhone) hoặc “Cài ứng dụng” (Android). Không cần tải file.</p>
+      <a class="btn secondary" href="${esc(d.webapp)}" target="_blank">Mở ứng dụng web</a></div>
+    <div class="card"><div style="font-size:64px;line-height:180px">💻</div><h3>Phần mềm cho máy tính Windows</h3>
+      <p>Cài SmartShuffle lên máy tính để dùng không cần Internet (xáo đề, in đề, chấm bài qua Wi-Fi trong trường).</p>
+      <a class="btn secondary" href="${esc(d.exe)}">Tải bộ cài (.exe)</a> <a class="btn secondary" href="${esc(d.portable)}">Bản chạy ngay (.zip)</a></div>`;
+}
+async function fillAccount() {
+  $("#tk_email").value = ME.email; $("#tk_name").value = ME.name; $("#tk_school").value = ME.school;
+}
+const form = o => { const f = new FormData(); for (const k in o) f.append(k, o[k]); return f; };
+$("#loginBtn").onclick = async () => {
+  try { const r = await api("/api/auth/login", {method: "POST", body: form({email: $("#li_email").value, password: $("#li_pw").value})}); showApp(r.user); showTab("tao"); }
+  catch (e) { $("#li_msg").innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+};
+$("#li_pw").onkeydown = e => { if (e.key === "Enter") $("#loginBtn").click(); };
+$("#regBtn").onclick = async () => {
+  try {
+    const r = await api("/api/auth/register", {method: "POST", body: form({email: $("#rg_email").value, password: $("#rg_pw").value,
+      name: $("#rg_name").value, school: $("#rg_school").value, invite: $("#rg_invite").value})});
+    showApp(r.user); showTab("tao");
+  } catch (e) { $("#rg_msg").innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+};
+$("#logoutBtn").onclick = async () => { await fetch("/api/auth/logout", {method: "POST"}); location.reload(); };
+$("#tkSave").onclick = async () => {
+  try { const r = await api("/api/account/profile", {method: "POST", body: form({name: $("#tk_name").value, school: $("#tk_school").value})}); showApp(r.user); $("#tk_msg").textContent = "✓ Đã lưu"; }
+  catch (e) { $("#tk_msg").textContent = e.message; }
+};
+$("#pwSave").onclick = async () => {
+  try { await api("/api/account/password", {method: "POST", body: form({old: $("#pw_old").value, new: $("#pw_new").value})}); $("#pw_msg").textContent = "✓ Đã đổi mật khẩu"; $("#pw_old").value = $("#pw_new").value = ""; }
+  catch (e) { $("#pw_msg").textContent = e.message; }
+};
+(async () => {
+  INFO = await (await fetch("/api/info")).json();
+  if (INFO.desktop) $("#quitBtn").classList.remove("hidden");
+  if (INFO.registration === "closed") $("#regCard").classList.add("hidden");
+  if (INFO.needs_invite) $("#rg_inviteBox").classList.remove("hidden");
+  const me = await (await fetch("/api/me")).json();
+  if (me.user) showApp(me.user); else showLanding();
+})();
 $("#quitBtn").onclick = async () => {
   if (!confirm("Thoát SmartShuffle? Điện thoại sẽ không gửi được kết quả về cho đến khi mở lại.")) return;
   await fetch("/api/shutdown", {method: "POST"});

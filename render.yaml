@@ -1,0 +1,16 @@
+# Triển khai một chạm trên Render.com: New → Blueprint → chọn kho GitHub này
+services:
+  - type: web
+    name: smartshuffle
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/m/ping
+    disk:
+      name: smartshuffle-data
+      mountPath: /data
+      sizeGB: 5
+    envVars:
+      - key: SS_SECRET_KEY
+        generateValue: true
+      - key: SS_REGISTRATION
+        value: open

@@ -1,5 +1,5 @@
 // Bộ nhớ đệm để ứng dụng chạy offline khi được cài từ địa chỉ HTTPS.
-const CACHE = "ss-mobile-v1.1.0";
+const CACHE = "ss-mobile-v1.2.0";
 const FILES = ["./", "index.html", "app.css", "app.js", "omr.js", "layout.js", "manifest.webmanifest",
                "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));

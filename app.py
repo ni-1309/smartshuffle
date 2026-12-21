@@ -1,10 +1,12 @@
 """SmartShuffle – Hệ thống xáo đề thông minh & chấm trắc nghiệm.
 
-Chạy từ mã nguồn:  python desktop.py      (mở trình duyệt tự động)
-            hoặc:  uvicorn app:app --host 0.0.0.0 --port 8765
+Hai chế độ chạy (biến môi trường SMARTSHUFFLE_MODE):
+  web      (mặc định) – website nhiều giáo viên: đăng ký/đăng nhập, mỗi người một kho đề riêng.
+                        uvicorn app:app --host 0.0.0.0 --port 8000 --proxy-headers
+  desktop  – bản cài trên máy tính (desktop.py / SmartShuffle.exe): một người dùng, không cần đăng nhập;
+             giao diện quản trị chỉ mở được trên chính máy đó, điện thoại ghép nối qua Wi-Fi bằng mã PIN.
 
-Bảo mật: giao diện quản trị và mọi API /api/* chỉ dùng được trên chính máy tính (127.0.0.1).
-Điện thoại chỉ truy cập được ứng dụng chấm bài (/m/) và API /api/m/* sau khi ghép nối bằng mã PIN.
+Ứng dụng chấm bài trên điện thoại: /m/ (PWA) hoặc APK; đồng bộ qua /api/m/* bằng "mã kết nối".
 """
 from __future__ import annotations
 
@@ -13,30 +15,51 @@ import io
 import ipaddress
 import json
 import os
-import secrets
 import socket
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from smartshuffle import service
+from smartshuffle import accounts, service
 from smartshuffle.paths import resource_dir
+from smartshuffle.service import Workspace
 from smartshuffle.sheet import render_pdf
 from smartshuffle.shuffler import ShuffleOptions
 from smartshuffle.structure import SUBJECTS
 from smartshuffle.writer import ExamInfo
 
 BASE = resource_dir()
-VERSION = "1.1.0"
+VERSION = "1.2.0"
+
+
+def _mode() -> str:
+    return os.environ.get("SMARTSHUFFLE_MODE", "web").lower()
+
+
+def _desktop() -> bool:
+    return _mode() == "desktop"
+
+REPO = os.environ.get("SS_REPO", "ni-1309/smartshuffle")
+DOWNLOADS = {
+    "apk": os.environ.get("SS_APK_URL", f"https://github.com/{REPO}/releases/latest/download/SmartShuffle-ChamBai.apk"),
+    "exe": os.environ.get("SS_EXE_URL", f"https://github.com/{REPO}/releases/latest/download/SmartShuffle-Setup.exe"),
+    "portable": os.environ.get("SS_PORTABLE_URL",
+                               f"https://github.com/{REPO}/releases/latest/download/SmartShuffle-Portable.zip"),
+}
+REGISTRATION = os.environ.get("SS_REGISTRATION", "open")      # open | invite | closed
+INVITE_CODE = os.environ.get("SS_INVITE_CODE", "")
+COOKIE = "ss_session"
+
 app = FastAPI(title="SmartShuffle", version=VERSION,
               description="Xáo đề thông minh – chấm trắc nghiệm bằng điện thoại")
 app.state.port = None          # cổng thật (desktop.py gán)
 app.state.shutdown = None      # hàm tắt máy chủ (desktop.py gán)
 
-
 LOCAL_HOSTS = {"127.0.0.1", "::1", "localhost", "testclient"}
+PUBLIC_API = {"/api/info", "/api/subjects", "/api/sheet.pdf", "/api/qr", "/api/downloads",
+              "/api/auth/login", "/api/auth/register", "/api/auth/logout", "/api/me"}
 
 
 def _is_local(request: Request) -> bool:
@@ -46,33 +69,105 @@ def _is_local(request: Request) -> bool:
 
 @app.middleware("http")
 async def guard(request: Request, call_next):
-    path = request.url.path
-    if request.method == "OPTIONS":
-        return await call_next(request)
-    if path.startswith("/api/m/"):
-        if path != "/api/m/ping" and request.headers.get("X-SS-Token") != service.get_pin():
-            return JSONResponse({"detail": "Sai mã PIN ghép nối. Hãy nhập lại mã PIN hiển thị trên máy tính."},
-                                status_code=401)
-    elif path.startswith("/api/") and not _is_local(request):
-        return JSONResponse({"detail": "Chức năng này chỉ dùng trên máy tính cài SmartShuffle."}, status_code=403)
-    elif path in ("/", "/index.html") and not _is_local(request):
-        return RedirectResponse("/m/")
-    return await call_next(request)
+    """Bản máy tính: chỉ chính máy đó dùng được giao diện quản trị; điện thoại chỉ vào /m và /api/m."""
+    if _desktop() and request.method != "OPTIONS" and not _is_local(request):
+        path = request.url.path
+        if path.startswith("/api/") and not path.startswith("/api/m/"):
+            return JSONResponse({"detail": "Chức năng này chỉ dùng trên máy tính cài SmartShuffle."}, status_code=403)
+        if path in ("/", "/index.html"):
+            return RedirectResponse("/m/")
+    response = await call_next(request)
+    if not _desktop() and request.url.path.startswith("/api/") and not request.url.path.startswith("/api/m/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
-# (đăng ký sau guard để là lớp ngoài cùng)
 # Ứng dụng điện thoại dạng APK chạy ở origin khác (http://localhost) -> cho phép CORS cho /api/m/*
+# (không gửi cookie; xác thực bằng header X-SS-Token)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"],
                    allow_headers=["X-SS-Token", "Content-Type"])
+
+
+# ------------------------------------------------------------------ xác thực
+class Local:
+    id = service.LOCAL_UID
+    email = ""
+    name = "Giáo viên"
+    school = ""
+    token = ""
+
+
+def current_user(request: Request):
+    if _desktop():
+        return Local()
+    u = accounts.read_session(request.cookies.get(COOKIE))
+    if not u:
+        raise HTTPException(401, "Vui lòng đăng nhập.")
+    return u
+
+
+def workspace(user=Depends(current_user)) -> Workspace:
+    return Workspace(user.id)
+
+
+def mobile_workspace(request: Request) -> Workspace:
+    tok = request.headers.get("X-SS-Token", "")
+    if _desktop():
+        if tok != service.get_pin():
+            raise HTTPException(401, "Sai mã PIN ghép nối. Hãy nhập lại mã PIN hiển thị trên máy tính.")
+        return Workspace(service.LOCAL_UID)
+    u = accounts.user_by_token(tok)
+    if not u:
+        raise HTTPException(401, "Sai mã kết nối. Xem mã ở mục “📱 Điện thoại” trên trang web SmartShuffle.")
+    return Workspace(u.id)
 
 
 def _bool(v) -> bool:
     return str(v).lower() in ("1", "true", "on", "yes")
 
 
+def _public_base(request: Request) -> str:
+    env = os.environ.get("SS_PUBLIC_URL")
+    return (env or str(request.base_url)).rstrip("/")
+
+
+def _user_dict(u) -> dict:
+    return {"id": u.id, "email": u.email, "name": u.name, "school": u.school}
+
+
+# ------------------------------------------------------------------ trang & thông tin chung
 @app.get("/")
 def index():
     return FileResponse(os.path.join(BASE, "static", "index.html"))
+
+
+@app.get("/api/info")
+def info():
+    return {"version": VERSION, "mode": _mode(), "desktop": app.state.shutdown is not None,
+            "registration": REGISTRATION, "needs_invite": REGISTRATION == "invite"}
+
+
+@app.get("/api/downloads")
+def downloads(request: Request):
+    base = _public_base(request)
+    if _desktop() and not os.environ.get("SS_PUBLIC_URL"):
+        # Bản cài máy tính: điện thoại mở ứng dụng qua địa chỉ Wi-Fi của máy này
+        ips = lan_ips()
+        if ips:
+            base = f"http://{ips[0]}:{request.url.port or 8765}"
+    return {**DOWNLOADS, "webapp": f"{base}/m/", "repo": f"https://github.com/{REPO}/releases/latest"}
+
+
+@app.get("/api/qr")
+def qr(text: str):
+    """Ảnh mã QR (PNG) cho một đường dẫn."""
+    import qrcode
+    if not text or len(text) > 600:
+        raise HTTPException(400, "Nội dung QR không hợp lệ")
+    img = qrcode.make(text, box_size=8, border=2)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return Response(buf.getvalue(), media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/api/subjects")
@@ -80,27 +175,95 @@ def subjects():
     return [s.to_dict() for s in SUBJECTS.values()]
 
 
-@app.get("/api/info")
-def info():
-    return {"version": VERSION, "data_dir": service.DATA_DIR, "desktop": app.state.shutdown is not None}
+@app.get("/api/sheet.pdf")
+def sheet_pdf(copies: int = 1, school: str = "", subtitle: str = ""):
+    buf = io.BytesIO()
+    render_pdf(buf, copies=max(1, min(copies, 200)), school=school[:120], subtitle=subtitle[:160])
+    return Response(buf.getvalue(), media_type="application/pdf",
+                    headers={"Content-Disposition": 'inline; filename="Phieu_tra_loi.pdf"'})
 
 
 @app.post("/api/shutdown")
-def shutdown():
-    if app.state.shutdown is None:
+def shutdown(request: Request):
+    if app.state.shutdown is None or not _is_local(request):
         raise HTTPException(400, "Máy chủ không chạy ở chế độ ứng dụng máy tính.")
     app.state.shutdown()
     return {"ok": True}
 
 
+# ------------------------------------------------------------------ tài khoản
+def _set_session(resp: Response, request: Request, uid: str):
+    resp.set_cookie(COOKIE, accounts.make_session(uid), max_age=accounts.SESSION_DAYS * 86400, httponly=True,
+                    samesite="lax", secure=request.url.scheme == "https")
+
+
+@app.get("/api/me")
+def me(request: Request):
+    if _desktop():
+        return {"user": _user_dict(Local()), "mode": _mode()}
+    u = accounts.read_session(request.cookies.get(COOKIE))
+    return {"user": _user_dict(u) if u else None, "mode": _mode()}
+
+
+@app.post("/api/auth/register")
+def register(request: Request, response: Response, email: str = Form(...), password: str = Form(...),
+             name: str = Form(""), school: str = Form(""), invite: str = Form("")):
+    if _desktop() or REGISTRATION == "closed":
+        raise HTTPException(403, "Đăng ký tài khoản mới đang tắt. Liên hệ quản trị viên.")
+    if REGISTRATION == "invite" and invite.strip() != INVITE_CODE:
+        raise HTTPException(403, "Mã mời không đúng.")
+    try:
+        u = accounts.register(email, password, name, school)
+    except accounts.AuthError as e:
+        raise HTTPException(400, str(e))
+    _set_session(response, request, u.id)
+    return {"user": _user_dict(u)}
+
+
+@app.post("/api/auth/login")
+def login(request: Request, response: Response, email: str = Form(...), password: str = Form(...)):
+    try:
+        u = accounts.login(email, password)
+    except accounts.AuthError as e:
+        raise HTTPException(400, str(e))
+    _set_session(response, request, u.id)
+    return {"user": _user_dict(u)}
+
+
+@app.post("/api/auth/logout")
+def logout(response: Response):
+    response.delete_cookie(COOKIE)
+    return {"ok": True}
+
+
+@app.post("/api/account/profile")
+def profile(name: str = Form(""), school: str = Form(""), user=Depends(current_user)):
+    if _desktop():
+        return {"user": _user_dict(user)}
+    return {"user": _user_dict(accounts.update_profile(user.id, name, school))}
+
+
+@app.post("/api/account/password")
+def password(old: str = Form(...), new: str = Form(...), user=Depends(current_user)):
+    if _desktop():
+        raise HTTPException(400, "Bản máy tính không dùng mật khẩu.")
+    try:
+        accounts.change_password(user.id, old, new)
+    except accounts.AuthError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
 # ------------------------------------------------------------------ xáo đề
 @app.post("/api/parse")
-async def parse(file: UploadFile = File(...), subject: str = Form("toan")):
+async def parse(file: UploadFile = File(...), subject: str = Form("toan"), ws: Workspace = Depends(workspace)):
     if not (file.filename or "").lower().endswith(".docx"):
         raise HTTPException(400, "Chỉ hỗ trợ file Word .docx")
-    token = service.save_upload(await file.read())
     try:
-        bank = service.load_bank(token)
+        token = ws.save_upload(await file.read())
+        bank = ws.load_bank(token)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     except Exception as e:  # noqa: BLE001
         raise HTTPException(400, f"Không đọc được file Word: {e}")
     summary = bank.summary()
@@ -120,6 +283,7 @@ async def generate(
     department: str = Form("SỞ GIÁO DỤC VÀ ĐÀO TẠO"), school: str = Form("TRƯỜNG THPT"),
     exam_title: str = Form("KỲ THI THỬ TỐT NGHIỆP THPT"), school_year: str = Form(""),
     subject_name: str = Form(""), minutes: int = Form(0), official: str = Form("false"),
+    ws: Workspace = Depends(workspace),
 ):
     if not 1 <= n_versions <= 50:
         raise HTTPException(400, "Số mã đề phải từ 1 đến 50")
@@ -136,10 +300,10 @@ async def generate(
     info_ = ExamInfo(department=department, school=school, exam_title=exam_title, school_year=school_year,
                      subject_name=subject_name or subj.exam_name, minutes=minutes or subj.minutes,
                      official=_bool(official))
-    if not service.upload_exists(token):
+    if not ws.upload_exists(token):
         raise HTTPException(400, "File đã hết hạn, hãy tải lên lại")
     try:
-        return service.generate(token, subject, opts, info_, _bool(with_solutions), title)
+        return service.generate(ws, token, subject, opts, info_, _bool(with_solutions), title)
     except Exception as e:  # noqa: BLE001
         import traceback
         traceback.print_exc()
@@ -147,72 +311,91 @@ async def generate(
 
 
 @app.get("/api/exams")
-def exams():
-    return service.list_exams()
+def exams(ws: Workspace = Depends(workspace)):
+    return service.list_exams(ws)
 
 
-@app.get("/api/exams/{exam_id}")
-def exam(exam_id: str):
+def _exam_or_404(ws, exam_id):
     try:
-        return service.load_exam(exam_id)
+        return service.load_exam(ws, exam_id)
     except (FileNotFoundError, ValueError):
         raise HTTPException(404, "Không tìm thấy bộ đề")
 
 
+@app.get("/api/exams/{exam_id}")
+def exam(exam_id: str, ws: Workspace = Depends(workspace)):
+    return _exam_or_404(ws, exam_id)
+
+
 @app.delete("/api/exams/{exam_id}")
-def delete_exam(exam_id: str):
-    service.delete_exam(exam_id)
+def delete_exam(exam_id: str, ws: Workspace = Depends(workspace)):
+    _exam_or_404(ws, exam_id)
+    service.delete_exam(ws, exam_id)
     return {"ok": True}
 
 
 @app.get("/api/exams/{exam_id}/files/{name}")
-def exam_file(exam_id: str, name: str):
+def exam_file(exam_id: str, name: str, ws: Workspace = Depends(workspace)):
     try:
-        path = service.exam_file(exam_id, name)
+        path = service.exam_file(ws, exam_id, name)
     except (FileNotFoundError, ValueError):
         raise HTTPException(404, "Không tìm thấy file")
     return FileResponse(path, filename=name)
 
 
+@app.get("/api/exams/{exam_id}/print/{name}")
+def exam_print(exam_id: str, name: str, ws: Workspace = Depends(workspace)):
+    """Bản PDF để in trực tiếp từ trình duyệt."""
+    if name == "Phieu_tra_loi.pdf":
+        return FileResponse(service.exam_file(ws, exam_id, name), media_type="application/pdf")
+    try:
+        path = service.print_pdf(ws, exam_id, name)
+    except (FileNotFoundError, ValueError):
+        raise HTTPException(404, "Không tìm thấy file")
+    except RuntimeError as e:
+        raise HTTPException(501, str(e))
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(500, f"Không xuất được PDF: {e}")
+    return FileResponse(path, media_type="application/pdf",
+                        headers={"Content-Disposition": f'inline; filename="{os.path.basename(path)}"'})
+
+
 @app.get("/api/exams/{exam_id}/mobile.json")
-def exam_mobile_file(exam_id: str):
-    data = service.mobile_exam(service.load_exam(exam_id))
+def exam_mobile_file(exam_id: str, ws: Workspace = Depends(workspace)):
+    data = service.mobile_exam(_exam_or_404(ws, exam_id))
     return Response(json.dumps(data, ensure_ascii=False), media_type="application/json",
                     headers={"Content-Disposition": f'attachment; filename="DapAn_{exam_id}.json"'})
 
 
-@app.get("/api/sheet.pdf")
-def sheet_pdf(copies: int = 1, school: str = "", subtitle: str = ""):
-    buf = io.BytesIO()
-    render_pdf(buf, copies=max(1, min(copies, 200)), school=school, subtitle=subtitle)
-    return Response(buf.getvalue(), media_type="application/pdf",
-                    headers={"Content-Disposition": 'inline; filename="Phieu_tra_loi.pdf"'})
-
-
-# ------------------------------------------------------------------ chấm trên máy tính
+# ------------------------------------------------------------------ chấm trên web
 @app.post("/api/exams/{exam_id}/grade")
-async def grade(exam_id: str, files: list[UploadFile] = File(...), code: str = Form("")):
+async def grade(exam_id: str, files: list[UploadFile] = File(...), code: str = Form(""),
+                ws: Workspace = Depends(workspace)):
+    _exam_or_404(ws, exam_id)
     out = []
-    for f in files:
+    for f in files[:100]:
         data = await f.read()
-        out.append(service.grade_image(exam_id, data, f.filename or "", code.strip() or None))
+        out.append(service.grade_image(ws, exam_id, data, f.filename or "", code.strip() or None))
     return JSONResponse(out)
 
 
 @app.get("/api/exams/{exam_id}/results")
-def results(exam_id: str):
-    return service.load_results(exam_id)
+def results(exam_id: str, ws: Workspace = Depends(workspace)):
+    _exam_or_404(ws, exam_id)
+    return service.load_results(ws, exam_id)
 
 
 @app.delete("/api/exams/{exam_id}/results/{sbd}")
-def delete_result(exam_id: str, sbd: str):
-    service.delete_result(exam_id, sbd)
+def delete_result(exam_id: str, sbd: str, ws: Workspace = Depends(workspace)):
+    _exam_or_404(ws, exam_id)
+    service.delete_result(ws, exam_id, sbd)
     return {"ok": True}
 
 
 @app.get("/api/exams/{exam_id}/results.xlsx")
-def results_xlsx(exam_id: str):
-    return Response(service.results_xlsx(exam_id),
+def results_xlsx(exam_id: str, ws: Workspace = Depends(workspace)):
+    _exam_or_404(ws, exam_id)
+    return Response(service.results_xlsx(ws, exam_id),
                     media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f'attachment; filename="KetQua_{exam_id}.xlsx"'})
 
@@ -238,49 +421,44 @@ def lan_ips() -> list[str]:
 
 
 @app.get("/api/pair")
-def pair(request: Request):
-    import qrcode
-    port = app.state.port or request.url.port or 80
-    ips = lan_ips()
-    pin = service.get_pin()
-    servers = [f"http://{ip}:{port}" for ip in ips]
-    url = f"{servers[0]}/m/#pair={pin}"
-    img = qrcode.make(url, box_size=8, border=2)
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    return {"url": url, "servers": servers, "pin": pin,
-            "qr": base64.b64encode(buf.getvalue()).decode()}
+def pair(request: Request, user=Depends(current_user)):
+    if _desktop():
+        port = app.state.port or request.url.port or 80
+        servers = [f"http://{ip}:{port}" for ip in lan_ips()]
+        code = service.get_pin()
+    else:
+        servers = [_public_base(request)]
+        code = user.token
+    url = f"{servers[0]}/m/#pair={code}"
+    return {"url": url, "servers": servers, "pin": code, "mode": _mode(),
+            "qr": base64.b64encode(qr(url).body).decode()}
 
 
 @app.post("/api/pair/reset")
-def pair_reset():
-    return {"pin": service.reset_pin()}
+def pair_reset(user=Depends(current_user)):
+    return {"pin": service.reset_pin() if _desktop() else accounts.reset_token(user.id)}
 
 
 @app.get("/api/m/ping")
 def m_ping():
-    return {"ok": True, "app": "SmartShuffle", "version": VERSION}
+    return {"ok": True, "app": "SmartShuffle", "version": VERSION, "mode": _mode()}
 
 
 @app.get("/api/m/exams")
-def m_exams():
-    out = []
-    for e in service.list_exams():
-        out.append(service.mobile_exam(service.load_exam(e["id"])))
-    return out
+def m_exams(ws: Workspace = Depends(mobile_workspace)):
+    return [service.mobile_exam(service.load_exam(ws, e["id"])) for e in service.list_exams(ws)]
 
 
 @app.post("/api/m/results/{exam_id}")
-async def m_results(exam_id: str, request: Request):
+async def m_results(exam_id: str, request: Request, ws: Workspace = Depends(mobile_workspace)):
     items = await request.json()
     if not isinstance(items, list):
         raise HTTPException(400, "Dữ liệu không hợp lệ")
     try:
-        service.load_exam(exam_id)
+        service.load_exam(ws, exam_id)
     except (FileNotFoundError, ValueError):
-        raise HTTPException(404, "Máy tính không có bộ đề này")
-    n = service.merge_results(exam_id, items)
-    return {"ok": True, "saved": n}
+        raise HTTPException(404, "Tài khoản không có bộ đề này")
+    return {"ok": True, "saved": service.merge_results(ws, exam_id, items[:500])}
 
 
 # ------------------------------------------------------------------ tệp tĩnh

@@ -1,0 +1,16 @@
+# Chạy SmartShuffle trên máy chủ của trường:  docker compose up -d
+services:
+  smartshuffle:
+    image: ghcr.io/ni-1309/smartshuffle:latest
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/data
+    environment:
+      # Địa chỉ công khai của trang (dùng cho mã QR và liên kết kết nối điện thoại)
+      SS_PUBLIC_URL: "https://smartshuffle.truong.edu.vn"
+      # open = ai cũng đăng ký được; invite = cần mã mời; closed = tắt đăng ký
+      SS_REGISTRATION: "open"
+      SS_INVITE_CODE: ""

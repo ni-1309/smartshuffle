@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
 
 env:
   PYTHONUTF8: "1"
@@ -52,8 +53,8 @@ jobs:
             if (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe") { $env:PATH += ";C:\Program Files (x86)\NSIS" }
             else { choco install nsis -y --no-progress; $env:PATH += ";C:\Program Files (x86)\NSIS" }
           }
-          makensis /DVERSION=1.1.0 packaging\installer.nsi
-          Compress-Archive -Path dist\SmartShuffle -DestinationPath dist\SmartShuffle-Portable-1.1.0.zip
+          makensis /DVERSION=1.2.0 packaging\installer.nsi
+          Compress-Archive -Path dist\SmartShuffle -DestinationPath dist\SmartShuffle-Portable-1.2.0.zip
       - uses: actions/upload-artifact@v4
         with:
           name: SmartShuffle-Windows
@@ -87,11 +88,33 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../../SmartShuffle-ChamBai-1.1.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../../SmartShuffle-ChamBai-1.2.0.apk
       - uses: actions/upload-artifact@v4
         with:
           name: SmartShuffle-Android
           path: SmartShuffle-ChamBai-*.apk
+
+  docker:
+    name: Bản web (Docker image)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dựng image
+        run: docker build -t smartshuffle:ci .
+      - name: Chạy thử bản web
+        run: |
+          docker run -d --name ss -p 8000:8000 smartshuffle:ci
+          for i in $(seq 60); do curl -fs http://127.0.0.1:8000/api/m/ping && break; sleep 1; done
+          pip install -q -r requirements.txt
+          python tools/smoke_test.py http://127.0.0.1:8000 --web || (docker logs ss; exit 1)
+      - name: Đẩy image lên ghcr.io
+        if: github.event_name != 'pull_request'
+        run: |
+          IMG=ghcr.io/${GITHUB_REPOSITORY,,}
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag smartshuffle:ci $IMG:latest
+          docker push $IMG:latest
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then docker tag smartshuffle:ci $IMG:${GITHUB_REF_NAME#v}; docker push $IMG:${GITHUB_REF_NAME#v}; fi
 
   release:
     name: Phát hành
@@ -102,8 +125,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: out
+      - name: Đặt tên file cố định (để liên kết/mã QR "bản mới nhất" luôn đúng)
+        run: |
+          mkdir rel
+          cp out/SmartShuffle-Windows/SmartShuffle-Setup-*.exe rel/SmartShuffle-Setup.exe
+          cp out/SmartShuffle-Windows/SmartShuffle-Portable-*.zip rel/SmartShuffle-Portable.zip
+          cp out/SmartShuffle-Android/SmartShuffle-ChamBai-*.apk rel/SmartShuffle-ChamBai.apk
+          cp out/SmartShuffle-Windows/* out/SmartShuffle-Android/* rel/
+          ls -l rel
       - uses: softprops/action-gh-release@v2
         with:
-          files: |
-            out/SmartShuffle-Windows/*
-            out/SmartShuffle-Android/*
+          files: rel/*

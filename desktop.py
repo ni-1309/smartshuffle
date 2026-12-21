@@ -15,6 +15,7 @@ import urllib.request
 import webbrowser
 
 DEFAULT_PORT = 8765
+os.environ.setdefault("SMARTSHUFFLE_MODE", "desktop")
 
 
 def _log_to_file():

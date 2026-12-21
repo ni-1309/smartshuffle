@@ -1,0 +1,10 @@
+.git
+.github
+data
+build
+dist
+**/__pycache__
+.pytest_cache
+mobile-android
+tests
+*.log

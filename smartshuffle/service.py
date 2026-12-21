@@ -26,10 +26,9 @@ from .writer import ExamInfo, ExamWriter, write_answer_key
 from .paths import data_dir
 
 DATA_DIR = data_dir()
-UPLOADS = os.path.join(DATA_DIR, "uploads")
-EXAMS = os.path.join(DATA_DIR, "exams")
-for d in (UPLOADS, EXAMS):
-    os.makedirs(d, exist_ok=True)
+USERS_DIR = os.path.join(DATA_DIR, "users")
+LOCAL_UID = "local"          # người dùng duy nhất của bản cài trên máy tính
+MAX_UPLOAD = 30 * 1024 * 1024
 
 _SAFE = re.compile(r"^[A-Za-z0-9_-]+$")
 
@@ -40,23 +39,66 @@ def _check_id(x: str) -> str:
     return x
 
 
-# ------------------------------------------------------------------ upload / parse
-def save_upload(data: bytes) -> str:
-    token = uuid.uuid4().hex[:12]
-    with open(os.path.join(UPLOADS, token + ".docx"), "wb") as f:
-        f.write(data)
-    return token
+# ------------------------------------------------------------------ không gian dữ liệu của từng giáo viên
+class Workspace:
+    """Thư mục dữ liệu riêng của một giáo viên: users/<uid>/{uploads,exams}."""
+
+    def __init__(self, uid: str):
+        self.uid = _check_id(uid)
+        self.root = os.path.join(USERS_DIR, self.uid)
+        self.uploads = os.path.join(self.root, "uploads")
+        self.exams = os.path.join(self.root, "exams")
+        for d in (self.uploads, self.exams):
+            os.makedirs(d, exist_ok=True)
+
+    # ---- upload
+    def save_upload(self, data: bytes) -> str:
+        if len(data) > MAX_UPLOAD:
+            raise ValueError("File quá lớn (tối đa 30 MB).")
+        token = uuid.uuid4().hex[:12]
+        with open(os.path.join(self.uploads, token + ".docx"), "wb") as f:
+            f.write(data)
+        self._clean_uploads()
+        return token
+
+    def _clean_uploads(self, max_age=86400):
+        now = time.time()
+        for n in os.listdir(self.uploads):
+            p = os.path.join(self.uploads, n)
+            if now - os.path.getmtime(p) > max_age:
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
+
+    def upload_path(self, token: str) -> str:
+        return os.path.join(self.uploads, _check_id(token) + ".docx")
+
+    def upload_exists(self, token: str) -> bool:
+        try:
+            return os.path.exists(self.upload_path(token))
+        except ValueError:
+            return False
+
+    def load_bank(self, token: str) -> Bank:
+        return parse_docx(self.upload_path(token))
+
+    def exam_dir(self, exam_id: str) -> str:
+        return os.path.join(self.exams, _check_id(exam_id))
 
 
-def upload_exists(token: str) -> bool:
-    try:
-        return os.path.exists(os.path.join(UPLOADS, _check_id(token) + ".docx"))
-    except ValueError:
-        return False
+
+def _migrate_v11():
+    """Bản 1.1 lưu đề ở data/exams – chuyển sang users/local/exams."""
+    old = os.path.join(DATA_DIR, "exams")
+    if os.path.isdir(old) and os.listdir(old):
+        dst = Workspace(LOCAL_UID).exams
+        for d in os.listdir(old):
+            if not os.path.exists(os.path.join(dst, d)):
+                shutil.move(os.path.join(old, d), os.path.join(dst, d))
 
 
-def load_bank(token: str) -> Bank:
-    return parse_docx(os.path.join(UPLOADS, _check_id(token) + ".docx"))
+_migrate_v11()
 
 
 def check_structure(bank: Bank, subject_code: str) -> list[str]:
@@ -79,9 +121,9 @@ def check_structure(bank: Bank, subject_code: str) -> list[str]:
 
 
 # ------------------------------------------------------------------ generate
-def generate(token: str, subject_code: str, opts: ShuffleOptions, info: ExamInfo,
+def generate(ws: Workspace, token: str, subject_code: str, opts: ShuffleOptions, info: ExamInfo,
              with_solutions: bool = True, title: str = "") -> dict:
-    bank = load_bank(token)
+    bank = ws.load_bank(token)
     subject = get_subject(subject_code)
     if subject.code == "custom":
         from .structure import SubjectStructure
@@ -94,9 +136,9 @@ def generate(token: str, subject_code: str, opts: ShuffleOptions, info: ExamInfo
     versions = shuffle(bank, subject, opts)
 
     exam_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:4]
-    folder = os.path.join(EXAMS, exam_id)
+    folder = ws.exam_dir(exam_id)
     os.makedirs(folder)
-    shutil.copy(os.path.join(UPLOADS, token + ".docx"), os.path.join(folder, "de_goc.docx"))
+    shutil.copy(ws.upload_path(token), os.path.join(folder, "de_goc.docx"))
 
     writer = ExamWriter(bank, subject, info)
     files = []
@@ -174,45 +216,45 @@ def _keys_xlsx(versions: list[Version], bank: Bank, path: str):
 
 
 # ------------------------------------------------------------------ exams
-def list_exams() -> list[dict]:
+def list_exams(ws: Workspace) -> list[dict]:
     out = []
-    for d in sorted(os.listdir(EXAMS), reverse=True):
-        p = os.path.join(EXAMS, d, "exam.json")
+    for d in sorted(os.listdir(ws.exams), reverse=True):
+        p = os.path.join(ws.exams, d, "exam.json")
         if os.path.exists(p):
             with open(p, encoding="utf-8") as f:
                 m = json.load(f)
             out.append({"id": m["id"], "title": m["title"], "created": m["created"],
                         "subject": m["subject"]["name"], "codes": [v["code"] for v in m["versions"]],
-                        "n_results": len(load_results(m["id"]))})
+                        "n_results": len(load_results(ws, m["id"]))})
     return out
 
 
-def load_exam(exam_id: str) -> dict:
-    with open(os.path.join(EXAMS, _check_id(exam_id), "exam.json"), encoding="utf-8") as f:
+def load_exam(ws: Workspace, exam_id: str) -> dict:
+    with open(os.path.join(ws.exam_dir(exam_id), "exam.json"), encoding="utf-8") as f:
         return json.load(f)
 
 
-def exam_file(exam_id: str, name: str) -> str:
-    meta = load_exam(exam_id)
+def exam_file(ws: Workspace, exam_id: str, name: str) -> str:
+    meta = load_exam(ws, exam_id)
     if name not in meta["files"]:
         raise FileNotFoundError(name)
-    return os.path.join(EXAMS, exam_id, name)
+    return os.path.join(ws.exam_dir(exam_id), name)
 
 
-def delete_exam(exam_id: str):
-    shutil.rmtree(os.path.join(EXAMS, _check_id(exam_id)))
+def delete_exam(ws: Workspace, exam_id: str):
+    shutil.rmtree(ws.exam_dir(exam_id))
 
 
-def load_results(exam_id: str) -> list[dict]:
-    p = os.path.join(EXAMS, _check_id(exam_id), "results.json")
+def load_results(ws: Workspace, exam_id: str) -> list[dict]:
+    p = os.path.join(ws.exam_dir(exam_id), "results.json")
     if not os.path.exists(p):
         return []
     with open(p, encoding="utf-8") as f:
         return json.load(f)
 
 
-def _save_results(exam_id: str, results: list[dict]):
-    with open(os.path.join(EXAMS, exam_id, "results.json"), "w", encoding="utf-8") as f:
+def _save_results(ws: Workspace, exam_id: str, results: list[dict]):
+    with open(os.path.join(ws.exam_dir(exam_id), "results.json"), "w", encoding="utf-8") as f:
         json.dump(results, f, ensure_ascii=False, indent=1)
 
 
@@ -222,8 +264,8 @@ def _subject_of(meta):
     return SubjectStructure(**d)
 
 
-def grade_image(exam_id: str, data: bytes, filename: str = "", forced_code: str | None = None) -> dict:
-    meta = load_exam(exam_id)
+def grade_image(ws: Workspace, exam_id: str, data: bytes, filename: str = "", forced_code: str | None = None) -> dict:
+    meta = load_exam(ws, exam_id)
     subject = _subject_of(meta)
     try:
         res = omr.read_sheet(omr.load_image(data))
@@ -244,20 +286,20 @@ def grade_image(exam_id: str, data: bytes, filename: str = "", forced_code: str 
     out["key"] = version["key"]
     out["image"] = omr.annotate(res, version["key"], detail)
     # lưu kết quả (ghi đè nếu trùng SBD)
-    results = [r for r in load_results(exam_id) if r.get("sbd") != res.sbd or "?" in res.sbd]
+    results = [r for r in load_results(ws, exam_id) if r.get("sbd") != res.sbd or "?" in res.sbd]
     results.append({k: v for k, v in out.items() if k not in ("image", "key")}
                    | {"time": time.strftime("%Y-%m-%d %H:%M:%S")})
-    _save_results(exam_id, results)
+    _save_results(ws, exam_id, results)
     return out
 
 
-def delete_result(exam_id: str, sbd: str):
-    _save_results(exam_id, [r for r in load_results(exam_id) if r.get("sbd") != sbd])
+def delete_result(ws: Workspace, exam_id: str, sbd: str):
+    _save_results(ws, exam_id, [r for r in load_results(ws, exam_id) if r.get("sbd") != sbd])
 
 
-def results_xlsx(exam_id: str) -> bytes:
-    meta = load_exam(exam_id)
-    results = sorted(load_results(exam_id), key=lambda r: r.get("sbd", ""))
+def results_xlsx(ws: Workspace, exam_id: str) -> bytes:
+    meta = load_exam(ws, exam_id)
+    results = sorted(load_results(ws, exam_id), key=lambda r: r.get("sbd", ""))
     wb = Workbook()
     ws = wb.active
     ws.title = "Ket qua"
@@ -331,8 +373,8 @@ _RESULT_KEYS = {"sbd", "made", "code_used", "answers", "p1_ok", "p2_counts", "p3
                 "score_p3", "total", "n_p1_correct", "n_p3_correct", "time", "file", "device", "ok"}
 
 
-def merge_results(exam_id: str, items: list[dict]) -> int:
-    results = load_results(exam_id)
+def merge_results(ws: Workspace, exam_id: str, items: list[dict]) -> int:
+    results = load_results(ws, exam_id)
     n = 0
     for it in items:
         if not isinstance(it, dict) or "sbd" not in it:
@@ -342,5 +384,48 @@ def merge_results(exam_id: str, items: list[dict]) -> int:
         results = [r for r in results if r.get("sbd") != it["sbd"] or "?" in str(it["sbd"])]
         results.append(it)
         n += 1
-    _save_results(exam_id, results)
+    _save_results(ws, exam_id, results)
     return n
+
+
+# ------------------------------------------------------------------ in đề (PDF qua LibreOffice)
+def find_soffice() -> str | None:
+    env = os.environ.get("SS_SOFFICE")
+    if env and os.path.exists(env):
+        return env
+    for name in ("soffice", "libreoffice"):
+        p = shutil.which(name)
+        if p:
+            return p
+    for p in (r"C:\Program Files\LibreOffice\program\soffice.exe",
+              r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
+              "/Applications/LibreOffice.app/Contents/MacOS/soffice"):
+        if os.path.exists(p):
+            return p
+    return None
+
+
+_pdf_lock = __import__("threading").Lock()
+
+
+def print_pdf(ws: Workspace, exam_id: str, name: str) -> str:
+    """Chuyển một file .docx của bộ đề sang PDF để in (có bộ nhớ đệm)."""
+    import subprocess
+    import tempfile
+    src = exam_file(ws, exam_id, name)
+    if not name.endswith(".docx"):
+        raise ValueError("Chỉ in được file Word")
+    out = os.path.join(ws.exam_dir(exam_id), "pdf", name[:-5] + ".pdf")
+    if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(src):
+        return out
+    soffice = find_soffice()
+    if not soffice:
+        raise RuntimeError("Máy chủ chưa cài LibreOffice nên chưa xuất PDF được. Hãy tải file Word để in.")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with _pdf_lock, tempfile.TemporaryDirectory() as profile:
+        subprocess.run([soffice, f"-env:UserInstallation=file:///{profile.replace(os.sep, '/')}", "--headless",
+                        "--convert-to", "pdf", "--outdir", os.path.dirname(out), src],
+                       check=True, timeout=180, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if not os.path.exists(out):
+        raise RuntimeError("Không chuyển được sang PDF.")
+    return out

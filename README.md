@@ -8,29 +8,57 @@
    Giữ nguyên công thức (Equation), hình ảnh, bảng và định dạng chữ của đề gốc.
 3. **Phiếu trả lời** khổ A4 (PDF) và **chấm bài bằng ảnh chụp điện thoại**: tự nắn phối cảnh, tự xoay ảnh, đọc số báo danh, mã đề và cả 3 phần, tính điểm theo quy chế, xuất Excel.
 
-## Gồm 2 ứng dụng
+## Ba cách dùng
 
-| | Ứng dụng máy tính (Windows) | Ứng dụng điện thoại “SS Chấm bài” |
-|---|---|---|
-| File cài | `SmartShuffle-Setup-1.1.0.exe` (hoặc bản không cần cài `SmartShuffle-Portable-1.1.0.zip`) | `SmartShuffle-ChamBai-1.1.0.apk` (Android) · iPhone: dùng bản web, xem bên dưới |
-| Chức năng | Xáo đề, xuất Word, bảng đáp án, in phiếu trả lời, chấm ảnh trên máy tính, quản lý kết quả, xuất Excel | Chụp phiếu và chấm **ngay trên điện thoại, không cần mạng**; lưu kết quả; gửi về máy tính; xuất CSV |
+| | 🌐 Trang web (nhiều giáo viên) | 💻 Phần mềm máy tính (Windows) | 📱 Ứng dụng chấm bài “SS Chấm bài” |
+|---|---|---|---|
+| Dùng để | Tạo đề, xáo đề, **in đề (PDF)**, tải Word, tải phiếu, xem kết quả, xuất Excel | Như bản web, chạy **không cần Internet** trên một máy | Chụp phiếu và chấm **ngay trên điện thoại, không cần mạng**; gửi kết quả về tài khoản/máy tính |
+| Cài đặt | Mở trang web, **đăng ký tài khoản** | `SmartShuffle-Setup.exe` (hoặc `SmartShuffle-Portable.zip`) | Android: `SmartShuffle-ChamBai.apk` · iPhone: mở bản web và “Thêm vào MH chính” |
 
-### Cài trên máy tính
-1. Chạy `SmartShuffle-Setup-1.1.0.exe` và bấm Next (cần quyền quản trị để tạo quy tắc tường lửa cho điện thoại kết nối).
+Mục **⬇ Tải ứng dụng** (ngay trang chủ và trong tài khoản) có **mã QR**: giáo viên quét bằng camera điện thoại để tải APK hoặc mở ứng dụng chấm bài – cài trong vài giây.
+Liên kết tải lấy từ bản phát hành mới nhất trên GitHub (`releases/latest/download/...`).
+
+### Trang web
+1. Đăng ký bằng email + mật khẩu (mỗi giáo viên có kho đề và kết quả riêng, người khác không xem được).
+2. Tạo/xáo đề → tab **Bộ đề đã tạo**: tải Word, tải `.zip`, hoặc **In trực tiếp (PDF)** từng mã đề, đáp án, phiếu trả lời.
+3. Tab **📱 Điện thoại**: quét mã QR bằng điện thoại để ghép nối ứng dụng chấm bài với tài khoản (hoặc nhập địa chỉ trang + **mã kết nối** 8 ký tự).
+   Ứng dụng tải đáp án về, chấm offline, rồi bấm **Gửi kết quả lên** – điểm hiện trong tài khoản. Bấm “Đổi mã kết nối” nếu lộ mã.
+
+### Phần mềm máy tính
+1. Chạy `SmartShuffle-Setup.exe` và bấm Next (cần quyền quản trị để tạo quy tắc tường lửa cho điện thoại kết nối qua Wi-Fi).
 2. Mở **SmartShuffle** từ biểu tượng trên Desktop. Giao diện mở trong trình duyệt (`http://127.0.0.1:8765`); bấm **⏻ Thoát** để tắt.
-3. Dữ liệu được lưu trong `%LOCALAPPDATA%\SmartShuffle\data` và vẫn được giữ lại khi gỡ cài đặt.
+3. Dữ liệu lưu trong `%LOCALAPPDATA%\SmartShuffle\data`, vẫn giữ lại khi gỡ cài đặt. Bản máy tính không cần đăng nhập; điện thoại kết nối bằng mã PIN 6 số, cùng Wi-Fi.
+4. Nút “In trực tiếp (PDF)” cần LibreOffice trên máy; nếu không có, mở file Word rồi in.
 
-### Cài trên điện thoại
-- **Android:** cài file APK (cho phép “Cài ứng dụng không rõ nguồn gốc”). Vào tab **Kết nối**, nhập địa chỉ và mã PIN hiển thị ở tab **📱 Điện thoại** trên máy tính → **Bộ đề** → **Tải đáp án từ máy tính**.
-- **iPhone / Android không cài APK:** quét mã QR ở tab **📱 Điện thoại** để mở bản web; ứng dụng tự ghép nối. Chọn “Thêm vào MH chính” để dùng như ứng dụng (bản này cần cùng Wi-Fi với máy tính khi mở).
-- **Không có mạng chung:** trên máy tính, vào “Bộ đề đã tạo” → “📱 File đáp án cho điện thoại”, gửi file sang điện thoại (Zalo, email…) rồi nhập ở tab **Bộ đề**.
+### Ứng dụng điện thoại
+- **Android:** quét QR ở mục Tải ứng dụng → cài APK (cho phép “Cài ứng dụng không rõ nguồn gốc”) → quét QR ở tab **📱 Điện thoại** để ghép nối.
+- **iPhone / mọi máy:** quét QR “App chấm bài – iPhone & mọi máy” → “Thêm vào MH chính”.
+- **Không có mạng:** vào “Bộ đề đã tạo” → “📱 File đáp án cho điện thoại”, gửi file sang điện thoại (Zalo, email…) rồi nhập ở tab **Bộ đề**.
 
-Điện thoại chỉ truy cập được phần chấm bài và chỉ khi có đúng mã PIN; giao diện quản trị và đề thi chỉ mở được trên chính máy tính.
+## Đưa trang web lên mạng
 
-### Chạy từ mã nguồn (mọi hệ điều hành)
+Mã nguồn có sẵn `Dockerfile` (kèm LibreOffice để in PDF giữ công thức). Mỗi lần đẩy mã lên `main`, GitHub tự dựng image `ghcr.io/ni-1309/smartshuffle:latest`.
+
+- **Máy chủ của trường / VPS:** sửa `SS_PUBLIC_URL` trong `docker-compose.yml` rồi chạy `docker compose up -d` (dữ liệu nằm trong `./data`). Đặt sau Nginx/Caddy có HTTPS (camera điện thoại chỉ hoạt động trên HTTPS hoặc mạng nội bộ).
+- **Render.com:** New → Blueprint → chọn kho này (`render.yaml` đã tạo sẵn ổ đĩa lưu dữ liệu).
+- **Không dùng Docker:** `pip install -r requirements.txt`, cài `libreoffice-writer libreoffice-math`, rồi
+  `SMARTSHUFFLE_MODE=web uvicorn app:app --host 0.0.0.0 --port 8000 --proxy-headers`.
+
+Biến môi trường:
+
+| Biến | Ý nghĩa |
+|---|---|
+| `SMARTSHUFFLE_DATA` | Thư mục dữ liệu (tài khoản, đề, kết quả). Docker: `/data` |
+| `SS_PUBLIC_URL` | Địa chỉ công khai, ví dụ `https://smartshuffle.truong.edu.vn` (dùng cho mã QR) |
+| `SS_SECRET_KEY` | Khóa ký phiên đăng nhập (mặc định tự tạo trong `data/secret.key`) |
+| `SS_REGISTRATION` | `open` (ai cũng đăng ký), `invite` (cần `SS_INVITE_CODE`), `closed` |
+| `SS_APK_URL`, `SS_EXE_URL`, `SS_PORTABLE_URL` | Đổi liên kết tải ứng dụng (mặc định: bản phát hành mới nhất trên GitHub) |
+
+### Chạy từ mã nguồn
 ```bash
 pip install -r requirements.txt
-python desktop.py           # mở trình duyệt tự động, cổng 8765
+python desktop.py                          # bản máy tính, cổng 8765, tự mở trình duyệt
+uvicorn app:app --port 8000                # bản web nhiều giáo viên
 ```
 
 ## Dựng bộ cài
@@ -38,14 +66,15 @@ python desktop.py           # mở trình duyệt tự động, cổng 8765
 **Tự động (khuyên dùng):** đẩy mã lên GitHub; workflow `.github/workflows/build.yml` sẽ dựng trên máy Windows và Linux của GitHub:
 - `SmartShuffle-Setup-*.exe` + bản Portable: dựng bằng PyInstaller + NSIS, sau đó **chạy thử chính file .exe** (xáo đề, chấm ảnh, xuất file).
 - `SmartShuffle-ChamBai-*.apk`: dựng bằng Capacitor + Gradle.
+- Docker image bản web: dựng, chạy thử (đăng ký, xáo đề, chấm, in PDF) rồi đẩy lên `ghcr.io`.
 
-Tải các file ở tab **Actions** → lần chạy → **Artifacts**. Khi tạo tag `v1.1.0`, workflow tự tạo bản phát hành (Release) kèm các file.
+Tải các file ở tab **Actions** → lần chạy → **Artifacts**. Khi tạo tag `v*` (ví dụ `v1.2.0`), workflow tự tạo bản phát hành (Release) với tên file cố định `SmartShuffle-Setup.exe`, `SmartShuffle-Portable.zip`, `SmartShuffle-ChamBai.apk` – đây là các file mà mã QR trên trang web trỏ tới.
 
 **Thủ công trên Windows:**
 ```bat
 pip install -r requirements.txt pyinstaller
 pyinstaller --noconfirm packaging\smartshuffle.spec
-"C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=1.1.0 packaging\installer.nsi
+"C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=1.2.0 packaging\installer.nsi
 ```
 **APK thủ công** (cần Node 24, JDK 21, Android SDK): `cd mobile-android && npm install && npm run android:init && cd android && gradlew assembleDebug`.
 
@@ -104,8 +133,9 @@ File mẫu nằm trong `samples/` (tạo lại bằng lệnh `python tools/make_
 
 ```
 desktop.py                 Điểm vào ứng dụng máy tính (.exe)
-app.py                     Web API (FastAPI); phân quyền máy tính / điện thoại (PIN)
-static/index.html          Giao diện ứng dụng máy tính
+app.py                     Web API (FastAPI); chế độ web (tài khoản) / máy tính (PIN)
+static/index.html          Giao diện: trang chủ, đăng nhập, xáo đề, in, tải ứng dụng (QR)
+Dockerfile, render.yaml    Triển khai bản web
 mobile/                    Ứng dụng điện thoại (chấm offline bằng JavaScript: omr.js)
 mobile-android/            Vỏ Capacitor để dựng APK Android
 packaging/                 PyInstaller spec, bộ cài NSIS, biểu tượng
@@ -118,7 +148,8 @@ smartshuffle/writer.py     Xuất đề / đáp án ra .docx
 smartshuffle/sheet.py      Bố cục & in phiếu trả lời (PDF)
 smartshuffle/omr.py        Nhận dạng phiếu từ ảnh (OpenCV)
 smartshuffle/grading.py    Tính điểm
-smartshuffle/service.py    Lưu bộ đề, sinh file, chấm bài, xuất Excel
+smartshuffle/service.py    Kho riêng từng giáo viên, sinh file, in PDF, chấm bài, Excel
+smartshuffle/accounts.py   Tài khoản giáo viên (SQLite, mật khẩu băm scrypt), phiên đăng nhập
 tests/                     Kiểm thử (ảnh mô phỏng chụp nghiêng, đổ bóng, xoay)
 tools/                     Tạo đề mẫu, sinh layout cho điện thoại, kiểm thử bản đóng gói
 ```
@@ -131,4 +162,5 @@ Chạy kiểm thử: `python -m pytest -q tests`
 - Chỉ chấm được phiếu trả lời do SmartShuffle in ra (có 4 ô định vị); không chấm phiếu theo mẫu khác.
 - APK hiện là bản “debug” (ký bằng khóa thử nghiệm) – cài trực tiếp được nhưng chưa đưa lên Google Play.
 - File .exe chưa được ký số, nên Windows SmartScreen có thể cảnh báo lần đầu (“More info” → “Run anyway”).
-- Bản web trên iPhone cần cùng Wi-Fi với máy tính khi mở ứng dụng.
+- Với bản máy tính, ứng dụng web trên iPhone cần cùng Wi-Fi với máy tính khi mở. Với trang web công khai thì không cần.
+- Trang web chưa có chức năng “quên mật khẩu” qua email; quản trị viên có thể xóa tài khoản trong `data/smartshuffle.db`.

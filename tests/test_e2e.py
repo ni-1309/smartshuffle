@@ -1,7 +1,6 @@
 """Kiểm thử đầu-cuối: tải đề gốc -> xáo -> tô phiếu theo đáp án mã đề -> chụp mô phỏng -> chấm."""
 import os, random, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-os.environ["SMARTSHUFFLE_DATA"] = tempfile.mkdtemp()
 from fastapi.testclient import TestClient  # noqa: E402
 import app as appmod  # noqa: E402
 from smartshuffle import sheet  # noqa: E402
@@ -10,7 +9,9 @@ from tests.test_omr import blank_sheet, fill, simulate_photo  # noqa: E402
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 
 
-def test_full_flow():
+def test_full_flow(monkeypatch):
+    """Chế độ bản cài máy tính (một người dùng, không đăng nhập)."""
+    monkeypatch.setenv("SMARTSHUFFLE_MODE", "desktop")
     c = TestClient(appmod.app)
     with open(os.path.join(ROOT, "samples", "de_goc_toan.docx"), "rb") as f:
         r = c.post("/api/parse", files={"file": ("de.docx", f.read())}, data={"subject": "toan"})

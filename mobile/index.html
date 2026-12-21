@@ -15,10 +15,12 @@
 <body>
 <header>
   <div><b>SmartShuffle</b> <span>Chấm bài</span></div>
-  <div id="conn" class="conn off" title="Trạng thái kết nối máy tính">● Chưa nối máy tính</div>
+  <div id="conn" class="conn off" title="Trạng thái kết nối">● Chưa kết nối</div>
 </header>
 
 <main>
+  <button class="btn full hidden" id="installBtn">⬇ Cài ứng dụng lên màn hình chính</button>
+  <div class="msg warn hidden" id="iosHint">iPhone: bấm nút <b>Chia sẻ</b> ⬆ rồi chọn <b>“Thêm vào MH chính”</b> để cài ứng dụng chấm bài.</div>
   <!-- ======== CHẤM ======== -->
   <section id="v-cham">
     <div class="card">
@@ -43,11 +45,11 @@
   <section id="v-de" class="hidden">
     <div class="card">
       <h3>Lấy đáp án</h3>
-      <button class="btn full" id="syncExams">⟳ Tải đáp án từ máy tính</button>
+      <button class="btn full" id="syncExams">⟳ Tải đáp án từ tài khoản</button>
       <label class="btn ghost full">📄 Nhập file đáp án (.json)
         <input type="file" id="importKey" accept=".json,application/json">
       </label>
-      <p class="hint">File đáp án lấy ở phần mềm SmartShuffle trên máy tính: “Bộ đề đã tạo” → “File đáp án cho điện thoại”. Có thể gửi qua Zalo, email…</p>
+      <p class="hint">Hoặc tải “File đáp án cho điện thoại” ở mục Bộ đề trên web/máy tính rồi gửi sang điện thoại (Zalo, email…).</p>
     </div>
     <div id="examList"></div>
   </section>
@@ -58,7 +60,7 @@
       <label>Bộ đề</label>
       <select id="rexam"></select>
       <div class="row">
-        <button class="btn" id="sendResults">⇪ Gửi về máy tính</button>
+        <button class="btn" id="sendResults">⇪ Gửi kết quả lên</button>
         <button class="btn ghost" id="exportCsv">⬇ Xuất Excel (CSV)</button>
       </div>
     </div>
@@ -69,13 +71,13 @@
   <!-- ======== KẾT NỐI ======== -->
   <section id="v-kn" class="hidden">
     <div class="card">
-      <h3>Kết nối với máy tính</h3>
-      <p class="hint">Mở SmartShuffle trên máy tính → tab “📱 Điện thoại”, nhập địa chỉ và mã PIN hiển thị ở đó.
-        Điện thoại và máy tính phải dùng chung mạng Wi-Fi. Chỉ cần kết nối khi tải đáp án và gửi kết quả – chấm bài không cần mạng.</p>
-      <label>Địa chỉ máy tính</label>
-      <input id="server" inputmode="url" placeholder="http://192.168.1.10:8765">
-      <label>Mã PIN (6 số)</label>
-      <input id="pin" inputmode="numeric" maxlength="6" placeholder="••••••">
+      <h3>Kết nối tài khoản SmartShuffle</h3>
+      <p class="hint">Trên trang web SmartShuffle (hoặc phần mềm trên máy tính), mở mục <b>“📱 Điện thoại”</b> để xem địa chỉ và mã kết nối.
+        Có thể dán cả đường dẫn ghép nối vào ô địa chỉ. Chỉ cần mạng khi tải đáp án và gửi kết quả – chấm bài không cần mạng.</p>
+      <label>Địa chỉ trang web / máy tính</label>
+      <input id="server" inputmode="url" autocapitalize="off" placeholder="https://smartshuffle.truong.edu.vn">
+      <label>Mã kết nối</label>
+      <input id="pin" autocapitalize="characters" maxlength="8" placeholder="VD: K7M2QX9A">
       <button class="btn full" id="saveConn">Lưu & kiểm tra kết nối</button>
       <div id="connMsg"></div>
     </div>
