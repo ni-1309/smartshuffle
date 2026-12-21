@@ -45,4 +45,4 @@ assert r["ok"] and r["total"] == 10.0, r
 for u in ("/api/sheet.pdf", f"/api/exams/{m['id']}/results.xlsx", "/m/", "/m/omr.js", "/api/pair",
           f"/api/exams/{m['id']}/mobile.json"):
     assert c.get(u).status_code == 200, u
-print("SMOKE TEST OK – điểm:", r["total"])
+print("SMOKE TEST OK - score:", r["total"])

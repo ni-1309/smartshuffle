@@ -12,6 +12,9 @@ on:
 permissions:
   contents: write
 
+env:
+  PYTHONUTF8: "1"
+
 jobs:
   windows:
     name: Bộ cài Windows (.exe)
@@ -70,7 +73,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v3
+      - name: Chấp nhận giấy phép Android SDK (đã cài sẵn trên máy dựng)
+        run: |
+          SDKM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -1)
+          yes | "$SDKM" --licenses > /dev/null || true
       - name: Tạo dự án Android (Capacitor)
         working-directory: mobile-android
         run: |
