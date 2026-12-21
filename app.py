@@ -45,6 +45,10 @@ REPO = os.environ.get("SS_REPO", "ni-1309/smartshuffle")
 DOWNLOADS = {
     "apk": os.environ.get("SS_APK_URL", f"https://github.com/{REPO}/releases/latest/download/SmartShuffle-ChamBai.apk"),
     "exe": os.environ.get("SS_EXE_URL", f"https://github.com/{REPO}/releases/latest/download/SmartShuffle-Setup.exe"),
+    # Liên kết Google Play (khi đã đưa ứng dụng lên cửa hàng), ví dụ
+    # https://play.google.com/store/apps/details?id=vn.smartshuffle.chambai
+    "play": os.environ.get("SS_PLAY_URL", ""),
+    "sums": os.environ.get("SS_SUMS_URL", f"https://github.com/{REPO}/releases/latest/download/SHA256SUMS.txt"),
     "portable": os.environ.get("SS_PORTABLE_URL",
                                f"https://github.com/{REPO}/releases/latest/download/SmartShuffle-Portable.zip"),
 }

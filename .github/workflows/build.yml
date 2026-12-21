@@ -70,7 +70,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
@@ -78,21 +78,52 @@ jobs:
         run: |
           SDKM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -1)
           yes | "$SDKM" --licenses > /dev/null || true
+      - name: Khóa ký phát hành (từ GitHub Secrets, nếu có)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "SIGNED=1" >> $GITHUB_ENV
+            echo "SS_KEYSTORE_PASSWORD=$KS_PASS" >> $GITHUB_ENV
+            echo "SS_KEY_ALIAS=$KEY_ALIAS" >> $GITHUB_ENV
+            echo "SS_KEY_PASSWORD=${KEY_PASS:-$KS_PASS}" >> $GITHUB_ENV
+          else
+            # Chưa có khóa: tạo khóa tạm chỉ để kiểm tra bản phát hành dựng được (không phát hành bản này)
+            keytool -genkeypair -keystore "$RUNNER_TEMP/release.jks" -storepass tamthoi123 -keypass tamthoi123 \
+              -alias tam -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Test" > /dev/null
+            echo "SIGNED=0" >> $GITHUB_ENV
+            echo "SS_KEYSTORE_PASSWORD=tamthoi123" >> $GITHUB_ENV
+            echo "SS_KEY_ALIAS=tam" >> $GITHUB_ENV
+            echo "SS_KEY_PASSWORD=tamthoi123" >> $GITHUB_ENV
+          fi
+          echo "SS_KEYSTORE=$RUNNER_TEMP/release.jks" >> $GITHUB_ENV
       - name: Tạo dự án Android (Capacitor)
         working-directory: mobile-android
         run: |
           npm install --no-audit --no-fund
           npm run android:init
-      - name: Dựng APK
+      - name: Dựng APK và gói Google Play (AAB)
         working-directory: mobile-android/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../../SmartShuffle-ChamBai-1.2.0.apk
+          ./gradlew assembleDebug assembleRelease bundleRelease --no-daemon
+          mkdir -p ../../apk
+          if [ "$SIGNED" = 1 ]; then
+            cp app/build/outputs/apk/release/app-release.apk ../../apk/SmartShuffle-ChamBai-1.2.0.apk
+            cp app/build/outputs/bundle/release/app-release.aab ../../apk/SmartShuffle-ChamBai-1.2.0.aab
+          else
+            echo "::warning::Chưa có khóa ký (ANDROID_KEYSTORE_BASE64) - phát hành APK bản debug"
+            cp app/build/outputs/apk/debug/app-debug.apk ../../apk/SmartShuffle-ChamBai-1.2.0.apk
+          fi
+          ls -l ../../apk
       - uses: actions/upload-artifact@v4
         with:
           name: SmartShuffle-Android
-          path: SmartShuffle-ChamBai-*.apk
+          path: apk/*
 
   docker:
     name: Bản web (Docker image)
@@ -131,6 +162,7 @@ jobs:
           cp out/SmartShuffle-Windows/SmartShuffle-Setup-*.exe rel/SmartShuffle-Setup.exe
           cp out/SmartShuffle-Windows/SmartShuffle-Portable-*.zip rel/SmartShuffle-Portable.zip
           cp out/SmartShuffle-Android/SmartShuffle-ChamBai-*.apk rel/SmartShuffle-ChamBai.apk
+          (cd rel && sha256sum SmartShuffle-ChamBai.apk SmartShuffle-Setup.exe SmartShuffle-Portable.zip > SHA256SUMS.txt)
           cp out/SmartShuffle-Windows/* out/SmartShuffle-Android/* rel/
           ls -l rel
       - uses: softprops/action-gh-release@v2

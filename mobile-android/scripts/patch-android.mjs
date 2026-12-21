@@ -22,4 +22,26 @@ for (const f of ["ic_launcher.xml", "ic_launcher_round.xml"]) {
   const p = new URL(`mipmap-anydpi-v26/${f}`, res);
   if (existsSync(p)) writeFileSync(p, readFileSync(p, "utf8").replace(/<foreground[^>]*\/>/, '<foreground android:drawable="@mipmap/ic_launcher_foreground"/>'));
 }
-console.log("Đã thêm quyền camera và biểu tượng.");
+// Phiên bản + chữ ký phát hành (cho Google Play). Khóa ký chỉ được dùng khi có biến môi trường SS_KEYSTORE.
+const gradle = new URL("../android/app/build.gradle", import.meta.url);
+let g = readFileSync(gradle, "utf8");
+const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+const code = parseInt(process.env.SS_VERSION_CODE || "0", 10) || (() => { const [a, b, c] = pkg.version.split(".").map(Number); return a * 10000 + b * 100 + c; })();
+g = g.replace(/versionCode \d+/, `versionCode ${code}`).replace(/versionName "[^"]*"/, `versionName "${pkg.version}"`);
+g = g.replace("minifyEnabled true", "minifyEnabled false");
+if (process.env.SS_KEYSTORE && !g.includes("signingConfigs")) {
+  g = g.replace(/\n    buildTypes \{/, `
+    signingConfigs {
+        release {
+            storeFile file(System.getenv("SS_KEYSTORE"))
+            storePassword System.getenv("SS_KEYSTORE_PASSWORD")
+            keyAlias System.getenv("SS_KEY_ALIAS")
+            keyPassword System.getenv("SS_KEY_PASSWORD")
+        }
+    }
+    buildTypes {`);
+  g = g.replace(/release \{\n(\s+)minifyEnabled/, (m, sp) => `release {\n${sp}signingConfig signingConfigs.release\n${sp}minifyEnabled`);
+  console.log("Đã cấu hình chữ ký phát hành.");
+}
+writeFileSync(gradle, g);
+console.log("Đã thêm quyền camera và biểu tượng, phiên bản", pkg.version, "mã", code);

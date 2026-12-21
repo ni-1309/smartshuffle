@@ -31,9 +31,27 @@ Liên kết tải lấy từ bản phát hành mới nhất trên GitHub (`relea
 4. Nút “In trực tiếp (PDF)” cần LibreOffice trên máy; nếu không có, mở file Word rồi in.
 
 ### Ứng dụng điện thoại
-- **Android:** quét QR ở mục Tải ứng dụng → cài APK (cho phép “Cài ứng dụng không rõ nguồn gốc”) → quét QR ở tab **📱 Điện thoại** để ghép nối.
-- **iPhone / mọi máy:** quét QR “App chấm bài – iPhone & mọi máy” → “Thêm vào MH chính”.
+- **Khuyên dùng – cài từ trang web (Android & iPhone):** quét QR “App chấm bài – cài từ trang web” → chọn **Cài ứng dụng** (Android) hoặc **Chia sẻ → Thêm vào MH chính** (iPhone).
+  Không tải file, không cần cho phép nguồn lạ, tự cập nhật, chấm được khi không có mạng. Độ tin cậy dựa vào tên miền của trường (nên dùng HTTPS).
+- **Google Play:** khi ứng dụng đã lên cửa hàng, đặt biến `SS_PLAY_URL` – trang web tự hiện nút và mã QR Google Play.
+- **Cách khác – file APK:** dùng khi không cài được hai cách trên (Android sẽ hỏi cho phép nguồn lạ). Bản phát hành kèm `SHA256SUMS.txt` để đối chiếu.
+- Sau khi cài, quét QR ở tab **📱 Điện thoại** để ghép nối với tài khoản.
 - **Không có mạng:** vào “Bộ đề đã tạo” → “📱 File đáp án cho điện thoại”, gửi file sang điện thoại (Zalo, email…) rồi nhập ở tab **Bộ đề**.
+
+## Đưa ứng dụng chấm bài lên Google Play
+
+1. Đăng ký [Google Play Console](https://play.google.com/console) (phí 25 USD một lần). Tài khoản tổ chức (trường) cần số D-U-N-S;
+   tài khoản cá nhân mới phải thử nghiệm kín với ít nhất 12 người trong 14 ngày trước khi phát hành công khai.
+2. Tạo khóa ký **một lần duy nhất** và cất giữ cẩn thận (mất khóa thì không cập nhật được ứng dụng):
+   ```bash
+   keytool -genkeypair -keystore smartshuffle-release.jks -alias smartshuffle -keyalg RSA -keysize 4096 -validity 10000
+   base64 -w0 smartshuffle-release.jks > keystore.b64      # Windows: certutil -encode smartshuffle-release.jks keystore.b64
+   ```
+3. Trên GitHub: **Settings → Secrets and variables → Actions → New repository secret**, thêm
+   `ANDROID_KEYSTORE_BASE64` (nội dung file keystore.b64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`smartshuffle`), `ANDROID_KEY_PASSWORD`.
+4. Từ lần dựng sau, workflow tạo APK đã ký chính thức và file **`SmartShuffle-ChamBai-*.aab`** – tải file .aab lên Play Console (mã ứng dụng `vn.smartshuffle.chambai`).
+   Mỗi lần cập nhật lên Play cần tăng số phiên bản trong `mobile-android/package.json`.
+5. Khi ứng dụng được duyệt, đặt `SS_PLAY_URL=https://play.google.com/store/apps/details?id=vn.smartshuffle.chambai` cho trang web.
 
 ## Đưa trang web lên mạng
 
@@ -52,6 +70,7 @@ Biến môi trường:
 | `SS_PUBLIC_URL` | Địa chỉ công khai, ví dụ `https://smartshuffle.truong.edu.vn` (dùng cho mã QR) |
 | `SS_SECRET_KEY` | Khóa ký phiên đăng nhập (mặc định tự tạo trong `data/secret.key`) |
 | `SS_REGISTRATION` | `open` (ai cũng đăng ký), `invite` (cần `SS_INVITE_CODE`), `closed` |
+| `SS_PLAY_URL` | Liên kết Google Play của ứng dụng chấm bài (để trống thì không hiện) |
 | `SS_APK_URL`, `SS_EXE_URL`, `SS_PORTABLE_URL` | Đổi liên kết tải ứng dụng (mặc định: bản phát hành mới nhất trên GitHub) |
 
 ### Chạy từ mã nguồn
@@ -160,7 +179,7 @@ Chạy kiểm thử: `python -m pytest -q tests`
 
 - Công thức MathType (đối tượng OLE) vẫn được sao chép nguyên vẹn, nhưng nên dùng Equation của Word để hiển thị tốt nhất.
 - Chỉ chấm được phiếu trả lời do SmartShuffle in ra (có 4 ô định vị); không chấm phiếu theo mẫu khác.
-- APK hiện là bản “debug” (ký bằng khóa thử nghiệm) – cài trực tiếp được nhưng chưa đưa lên Google Play.
+- Khi chưa thêm khóa ký vào GitHub Secrets, APK là bản “debug” (khóa thử nghiệm); xem mục Google Play ở trên.
 - File .exe chưa được ký số, nên Windows SmartScreen có thể cảnh báo lần đầu (“More info” → “Run anyway”).
 - Với bản máy tính, ứng dụng web trên iPhone cần cùng Wi-Fi với máy tính khi mở. Với trang web công khai thì không cần.
 - Trang web chưa có chức năng “quên mật khẩu” qua email; quản trị viên có thể xóa tài khoản trong `data/smartshuffle.db`.

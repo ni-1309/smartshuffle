@@ -60,8 +60,13 @@
   .feat div { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px; font-size:14px; }
   .feat b { display:block; font-size:15px; margin-bottom:4px; }
   .auth { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; }
-  .dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
+  .dl { padding-top:12px; display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
   .dl .card { text-align:center; margin:0; } .dl img { width:180px; height:180px; border:1px solid var(--line); border-radius:8px; }
+  .dl .rec { border:2px solid var(--brand); position:relative; }
+  .badge { position:absolute; top:-11px; left:50%; transform:translateX(-50%); background:var(--brand); color:#fff; font-size:12px; font-weight:700; padding:2px 10px; border-radius:20px; }
+  details.other { margin-top:14px; border:1px dashed var(--line); border-radius:10px; padding:10px 14px; text-align:center; }
+  details.other summary { cursor:pointer; color:var(--muted); font-weight:600; text-align:left; }
+  details.other p { font-size:13px; color:var(--muted); }
   .dl h3 { margin:6px 0; font-size:16px; } .dl p { font-size:13px; color:var(--muted); min-height:54px; }
   .userbox { margin-left:auto; display:flex; gap:8px; align-items:center; font-size:14px; }
   .userbox .btn { padding:6px 12px; }
@@ -115,7 +120,7 @@
   </div>
   <div class="card" style="margin-top:14px">
     <h2>⬇ Tải ứng dụng</h2>
-    <div class="dl" id="dlLanding"></div>
+    <div id="dlLanding"></div>
   </div>
   <div class="card">
     <h2>Phiếu trả lời mẫu</h2>
@@ -260,7 +265,7 @@
   <div class="card">
     <h2>⬇ Tải ứng dụng SmartShuffle</h2>
     <p>Quét mã QR bằng camera điện thoại để cài nhanh. Chấm bài trên điện thoại; tạo/xáo/in đề trên web hoặc phần mềm máy tính.</p>
-    <div class="dl" id="dlApp"></div>
+    <div id="dlApp"></div>
   </div>
 </section>
 
@@ -533,16 +538,27 @@ function showApp(user) {
 async function renderDownloads(sel) {
   const d = await (await fetch("/api/downloads")).json();
   const qr = u => `/api/qr?text=${encodeURIComponent(u)}`;
-  $(sel).innerHTML = `
-    <div class="card"><img src="${qr(d.apk)}" alt="QR APK"><h3>📱 App chấm bài – Android</h3>
-      <p>Quét mã để tải file APK và cài đặt (cho phép “Cài ứng dụng không rõ nguồn gốc”). Chấm offline, tự đồng bộ.</p>
-      <a class="btn" href="${esc(d.apk)}">Tải APK</a></div>
-    <div class="card"><img src="${qr(d.webapp)}" alt="QR web app"><h3>🌐 App chấm bài – iPhone & mọi máy</h3>
-      <p>Quét mã để mở ứng dụng chấm bài, rồi chọn “Thêm vào MH chính” (iPhone) hoặc “Cài ứng dụng” (Android). Không cần tải file.</p>
-      <a class="btn secondary" href="${esc(d.webapp)}" target="_blank">Mở ứng dụng web</a></div>
+  const web = `
+    <div class="card rec"><span class="badge">Khuyên dùng</span><img src="${qr(d.webapp)}" alt="QR ứng dụng chấm bài">
+      <h3>📱 App chấm bài – cài từ trang web</h3>
+      <p>Quét mã bằng camera điện thoại → mở trang → chọn <b>“Cài ứng dụng”</b> (Android) hoặc <b>Chia sẻ → “Thêm vào MH chính”</b> (iPhone).
+        Không phải tải file, không cần cho phép nguồn lạ, tự cập nhật. Chấm được khi không có mạng.</p>
+      <a class="btn" href="${esc(d.webapp)}" target="_blank">Mở ứng dụng chấm bài</a></div>`;
+  const play = d.play ? `
+    <div class="card"><img src="${qr(d.play)}" alt="QR Google Play"><h3>▶ Google Play (Android)</h3>
+      <p>Cài từ cửa hàng chính thức của Google, được kiểm duyệt và tự động cập nhật.</p>
+      <a class="btn" href="${esc(d.play)}" target="_blank">Mở Google Play</a></div>` : "";
+  const pc = `
     <div class="card"><div style="font-size:64px;line-height:180px">💻</div><h3>Phần mềm cho máy tính Windows</h3>
       <p>Cài SmartShuffle lên máy tính để dùng không cần Internet (xáo đề, in đề, chấm bài qua Wi-Fi trong trường).</p>
       <a class="btn secondary" href="${esc(d.exe)}">Tải bộ cài (.exe)</a> <a class="btn secondary" href="${esc(d.portable)}">Bản chạy ngay (.zip)</a></div>`;
+  const other = `
+    <details class="other"><summary>Cách khác: tải file APK cài trực tiếp (Android)</summary>
+      <p>Dùng khi không cài được từ trang web hoặc Google Play. Android sẽ hỏi cho phép “Cài ứng dụng không rõ nguồn gốc”.
+        Tải từ trang phát hành chính thức trên GitHub; có thể đối chiếu mã kiểm tra SHA-256 trong <a href="${esc(d.sums)}">SHA256SUMS.txt</a>.</p>
+      <img src="${qr(d.apk)}" alt="QR APK" style="width:130px;height:130px"><br>
+      <a class="btn secondary" href="${esc(d.apk)}">Tải file APK</a></details>`;
+  $(sel).innerHTML = `<div class="dl">${web}${play}${pc}</div>${other}`;
 }
 async function fillAccount() {
   $("#tk_email").value = ME.email; $("#tk_name").value = ME.name; $("#tk_school").value = ME.school;
