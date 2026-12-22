@@ -60,6 +60,8 @@ COOKIE = "ss_session"
 # Liên kết với hồ sơ điện tử eCamLe: đăng nhập một lần (chỉ bật khi có khóa bí mật chung, ≥ 32 ký tự)
 ECAMLE_URL = os.environ.get("SS_ECAMLE_URL", "").rstrip("/")
 ECAMLE_SECRET = os.environ.get("SS_ECAMLE_SECRET", "")
+# Địa chỉ máy chủ gọi sang eCamLe (khi cùng máy chủ có thể dùng http://127.0.0.1:<cổng>); mặc định = SS_ECAMLE_URL
+ECAMLE_API = os.environ.get("SS_ECAMLE_API_URL", "").rstrip("/") or ECAMLE_URL
 
 app = FastAPI(title="SmartShuffle", version=VERSION,
               description="Xáo đề thông minh – chấm trắc nghiệm bằng điện thoại")
@@ -320,7 +322,7 @@ def publish_ecamle(exam_id: str, code: str = Form(...), user=Depends(current_use
     body = json.dumps({"uid": uid, **quiz}, ensure_ascii=False).encode()
     ts = str(int(time.time()))
     sig = hmac.new(ECAMLE_SECRET.encode(), ts.encode() + b"." + body, hashlib.sha256).hexdigest()
-    req = urllib.request.Request(ECAMLE_URL + "/api/smartshuffle/quiz", data=body, method="POST", headers={
+    req = urllib.request.Request(ECAMLE_API + "/api/smartshuffle/quiz", data=body, method="POST", headers={
         "Content-Type": "application/json", "X-EduFlow": "1", "X-SS-Timestamp": ts, "X-SS-Signature": sig})
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
@@ -334,7 +336,7 @@ def publish_ecamle(exam_id: str, code: str = Form(...), user=Depends(current_use
     except (urllib.error.URLError, TimeoutError, OSError):
         raise HTTPException(502, "Không kết nối được eCamLe. Thử lại sau.")
     return {"ok": True, "n_questions": len(quiz["questions"]), "n_objects": quiz["n_objects"],
-            "url": res.get("url") or ECAMLE_URL + "/hoc-lieu#bai-tap"}
+            "url": ECAMLE_URL + "/hoc-lieu#bai-tap", "id": res.get("id", "")}
 
 
 @app.post("/api/auth/logout")

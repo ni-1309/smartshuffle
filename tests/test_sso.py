@@ -100,7 +100,7 @@ def test_publish_to_ecamle(sso, monkeypatch):
 
     srv = HTTPServer(("127.0.0.1", 0), Fake)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    monkeypatch.setattr(appmod, "ECAMLE_URL", f"http://127.0.0.1:{srv.server_port}")
+    monkeypatch.setattr(appmod, "ECAMLE_API", f"http://127.0.0.1:{srv.server_port}")
     try:
         c = TestClient(appmod.app)
         c.get("/sso/ecamle", params={"t": token(uid="AbC123xyz")}, follow_redirects=False)
