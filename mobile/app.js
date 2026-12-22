@@ -3,7 +3,7 @@
  * Chấm hoàn toàn offline; chỉ cần mạng khi tải bộ đề từ web / gửi kết quả về tài khoản. */
 (function () {
   "use strict";
-  const APP_VERSION = "1.3.0";
+  const APP_VERSION = "1.3.1";
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

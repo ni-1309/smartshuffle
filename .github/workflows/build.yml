@@ -53,8 +53,8 @@ jobs:
             if (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe") { $env:PATH += ";C:\Program Files (x86)\NSIS" }
             else { choco install nsis -y --no-progress; $env:PATH += ";C:\Program Files (x86)\NSIS" }
           }
-          makensis /DVERSION=1.3.0 packaging\installer.nsi
-          Compress-Archive -Path dist\SmartShuffle -DestinationPath dist\SmartShuffle-Portable-1.3.0.zip
+          makensis /DVERSION=1.3.1 packaging\installer.nsi
+          Compress-Archive -Path dist\SmartShuffle -DestinationPath dist\SmartShuffle-Portable-1.3.1.zip
       - uses: actions/upload-artifact@v4
         with:
           name: SmartShuffle-Windows
@@ -113,10 +113,10 @@ jobs:
           ./gradlew assembleDebug assembleRelease --no-daemon
           mkdir -p ../../apk
           if [ "$SIGNED" = 1 ]; then
-            cp app/build/outputs/apk/release/app-release.apk ../../apk/SmartShuffle-ChamBai-1.3.0.apk
+            cp app/build/outputs/apk/release/app-release.apk ../../apk/SmartShuffle-ChamBai-1.3.1.apk
           else
             echo "::warning::Chưa có khóa ký (ANDROID_KEYSTORE_BASE64) - phát hành APK bản debug"
-            cp app/build/outputs/apk/debug/app-debug.apk ../../apk/SmartShuffle-ChamBai-1.3.0.apk
+            cp app/build/outputs/apk/debug/app-debug.apk ../../apk/SmartShuffle-ChamBai-1.3.1.apk
           fi
           ls -l ../../apk
       - uses: actions/upload-artifact@v4

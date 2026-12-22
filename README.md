@@ -120,13 +120,13 @@ Cách bật phía eCamLe: xem `docs/SMARTSHUFFLE.md` trong kho eCamLe.
 - `SmartShuffle-ChamBai-*.apk`: dựng bằng Capacitor + Gradle.
 - Docker image bản web: dựng, chạy thử (đăng ký, xáo đề, chấm, in PDF) rồi đẩy lên `ghcr.io`.
 
-Tải các file ở tab **Actions** → lần chạy → **Artifacts**. Khi tạo tag `v*` (ví dụ `v1.3.0`), workflow tự tạo bản phát hành (Release) với tên file cố định `SmartShuffle-Setup.exe`, `SmartShuffle-Portable.zip`, `SmartShuffle-ChamBai.apk` – đây là các file mà mã QR trên trang web trỏ tới.
+Tải các file ở tab **Actions** → lần chạy → **Artifacts**. Khi tạo tag `v*` (ví dụ `v1.3.1`), workflow tự tạo bản phát hành (Release) với tên file cố định `SmartShuffle-Setup.exe`, `SmartShuffle-Portable.zip`, `SmartShuffle-ChamBai.apk` – đây là các file mà mã QR trên trang web trỏ tới.
 
 **Thủ công trên Windows:**
 ```bat
 pip install -r requirements.txt pyinstaller
 pyinstaller --noconfirm packaging\smartshuffle.spec
-"C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=1.3.0 packaging\installer.nsi
+"C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=1.3.1 packaging\installer.nsi
 ```
 **APK thủ công** (cần Node 24, JDK 21, Android SDK): `cd mobile-android && npm install && npm run android:init && cd android && gradlew assembleDebug`.
 
