@@ -355,6 +355,12 @@
             <div><label>Số câu</label><input type="number" id="n3" min="1" max="6"></div>
             <div><label>Điểm/câu</label><input type="number" id="pt3" step="0.05" min="0"></div>
           </div>
+          <div class="part" data-p="4">
+            <label class="sw"><input type="checkbox" id="on4"><span></span></label>
+            <div class="nm"><b>Tự luận</b><span>Giữ nguyên ở mọi mã đề · chỉ có trong khung đề, giáo viên tự chấm</span></div>
+            <div><label>Số câu</label><input type="number" id="n4" min="1" max="10" value="2"></div>
+            <div><label>Điểm/câu</label><input type="number" id="pt4" step="0.25" min="0" value="1"></div>
+          </div>
         </div>
         <div class="total">Tổng điểm tối đa: <b id="tplTotal">10</b><span id="tplTotalTag"></span>
           <button class="btn ghost sm" id="fit10" style="margin-left:auto">Chia đều thang 10</button></div>
@@ -468,7 +474,13 @@ d) ...
 
 PHẦN III. ...
 Câu 1. Tính ...
-Đáp án: -1,5                      ← tối đa 4 ký tự (dấu −, dấu phẩy, chữ số)</pre>
+Đáp án: -1,5                      ← tối đa 4 ký tự (dấu −, dấu phẩy, chữ số)
+
+PHẦN IV. TỰ LUẬN                  ← (tùy chọn) in y nguyên, giống nhau ở mọi mã đề
+Câu 1 (1,5 điểm). ...
+Hướng dẫn chấm: ...               ← chỉ in ở bản có lời giải
+------ HẾT ------</pre>
+    <p><b>Phần tự luận</b>: tiêu đề có thể là <code>PHẦN IV</code>, <code>PHẦN II. TỰ LUẬN</code>, <code>B. TỰ LUẬN</code> hoặc <code>TỰ LUẬN</code>. Máy chỉ chấm trắc nghiệm, điểm tự luận do thầy/cô chấm.</p>
     <p><b>Đánh dấu đáp án Phần I</b>: gạch chân hoặc tô đỏ chữ cái phương án đúng (<u>A.</u>), thêm dấu <code>*</code> trước phương án (<code>*B.</code>), hoặc thêm dòng <code>Đáp án: B</code>.</p>
     <p><b>Câu dùng chung đoạn văn</b> (đọc hiểu, Tiếng Anh): đặt giữa hai dòng <code>#NHÓM</code> và <code>#HẾT NHÓM</code>, đoạn văn ngay sau <code>#NHÓM</code>.
       Trong đoạn văn có thể viết <code>{start}</code>, <code>{end}</code>, <code>{q1}</code>, <code>{q2}</code>… – hệ thống tự thay bằng số câu ở từng mã đề.</p>
@@ -573,14 +585,15 @@ async function uploadBank(file) {
     const typeName = {mcq: "I", tf: "II", short: "III"};
     out.innerHTML = `<div class="stats">
         <div class="stat"><b>${r.n_mcq}</b>Phần I</div><div class="stat"><b>${r.n_tf}</b>Phần II</div>
-        <div class="stat"><b>${r.n_short}</b>Phần III</div><div class="stat"><b>${r.n_groups}</b>Nhóm câu</div></div>` +
+        <div class="stat"><b>${r.n_short}</b>Phần III</div>${r.essay ? `<div class="stat"><b>${r.essay.n || "✓"}</b>Tự luận</div>` : ""}<div class="stat"><b>${r.n_groups}</b>Nhóm câu</div></div>` +
       r.structure_notes.map(w => `<div class="msg warn">${esc(w)}</div>`).join("") +
       r.warnings.map(w => `<div class="msg err">${esc(w)}</div>`).join("") +
       (r.warnings.length ? "" : `<div class="msg ok">Đã nhận dạng ${r.questions.length} câu hỏi, đầy đủ đáp án.</div>`) +
       `<div class="tbl-wrap"><table><tr><th>Phần</th><th>Câu</th><th>Nội dung</th><th>Đáp án</th></tr>` +
       r.questions.map(q => `<tr><td>${typeName[q.type]}</td><td>${q.src_number}${q.group ? ` <span class="pill">nhóm ${q.group}</span>` : ""}</td>
         <td>${esc(q.stem)}${q.fixed_choices ? ' <span class="pill">giữ thứ tự PA</span>' : ""}</td><td><b>${esc(q.answer)}</b></td></tr>`).join("") +
-      `</table></div>`;
+      `</table></div>` +
+      (r.essay ? `<div class="msg info" style="margin-top:12px"><b>Phần tự luận: giữ nguyên, in giống nhau ở mọi mã đề</b>${r.essay.has_solution ? " · hướng dẫn chấm chỉ in ở bản có lời giải" : ""}<br>${r.essay.lines.map(esc).join("<br>")}</div>` : "");
     $("#genCard").classList.remove("hidden");
   } catch (e) { out.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
 }
@@ -676,10 +689,12 @@ function applyPreset() {
 function tplDims() {
   return [1, 2, 3].map(i => $("#on" + i).checked ? Math.max(1, Math.min(+$("#n" + i).value || 1, SSLayout.C.MAX_N[i - 1])) : 0);
 }
+const essayN = () => $("#on4").checked ? Math.max(1, Math.min(Math.round(+$("#n4").value) || 1, 10)) : 0;
+const essayTotal = () => essayN() * (+$("#pt4").value || 0);
 const sheetDims = () => (TPL.form === "tn" && $("#fullSheet").checked) ? [40, 8, 6] : tplDims();
 function fit10() {
   // Phần II giữ thang 1 điểm/câu; chia đều phần còn lại cho Phần I và Phần III
-  const d = tplDims(), rest = 10 - d[1], n = d[0] + d[2];
+  const d = tplDims(), rest = 10 - d[1] - essayTotal(), n = d[0] + d[2];
   if (n && rest > 0) {
     const r = Math.round(rest / n * 1000) / 1000;
     $("#pt1").value = r; $("#pt3").value = r;
@@ -692,7 +707,8 @@ function renderTpl() {
   let d = tplDims();
   if (!d.some(Boolean)) { $("#on1").checked = true; d = tplDims(); }
   [1, 2, 3].forEach(i => { document.querySelector(`.part[data-p="${i}"]`).classList.toggle("off", !d[i - 1]); if (d[i - 1]) $("#n" + i).value = d[i - 1]; });
-  const total = d[0] * (+$("#pt1").value || 0) + d[1] + d[2] * (+$("#pt3").value || 0);
+  document.querySelector('.part[data-p="4"]').classList.toggle("off", !essayN()); if (essayN()) $("#n4").value = essayN();
+  const total = essayTotal() + d[0] * (+$("#pt1").value || 0) + d[1] + d[2] * (+$("#pt3").value || 0);
   $("#tplTotal").textContent = fmt(total);
   $("#tplTotalTag").innerHTML = Math.abs(total - 10) < 0.01 ? `<span class="tag" style="background:#e2f4e8;color:var(--ok)">${IC("check", 14)} Đúng thang 10</span>` : `<span class="tag" style="background:#fff3dc;color:var(--warn)">Chưa đủ thang 10</span>`;
   const s = SUBJECTS.find(x => x.code === TPL.code), sd = sheetDims();
@@ -701,7 +717,7 @@ function renderTpl() {
   $("#tplPreview").innerHTML = SSLayout.previewSVG(...sd, {sbd, made});
   $("#tplCap").textContent = `${FORMS[TPL.form].name} · ${s.code === "custom" ? "Tùy chỉnh" : s.name}`;
 }
-["on1", "on2", "on3", "n1", "n2", "n3", "pt1", "pt3", "sbdN", "madeN", "fullSheet"].forEach(id => $("#" + id).addEventListener("input", renderTpl));
+["on1", "on2", "on3", "n1", "n2", "n3", "pt1", "pt3", "on4", "n4", "pt4", "sbdN", "madeN", "fullSheet"].forEach(id => $("#" + id).addEventListener("input", renderTpl));
 $("#sheetBtn").onclick = () => {
   const d = sheetDims(), s = SUBJECTS.find(x => x.code === TPL.code);
   const q = new URLSearchParams({n1: d[0], n2: d[1], n3: d[2], form: TPL.form, sbd: $("#sbdN").value, made: $("#madeN").value,
@@ -710,7 +726,7 @@ $("#sheetBtn").onclick = () => {
 };
 $("#tplBtn").onclick = () => {
   const d = tplDims();
-  const q = new URLSearchParams({subject: TPL.code, n1: d[0], n2: d[1], n3: d[2], mcq_point: $("#pt1").value || 0.25, short_point: $("#pt3").value || 0.25});
+  const q = new URLSearchParams({subject: TPL.code, n1: d[0], n2: d[1], n3: d[2], mcq_point: $("#pt1").value || 0.25, short_point: $("#pt3").value || 0.25, n4: essayN(), essay_point: $("#pt4").value || 0});
   location.href = "/api/template.docx?" + q;
 };
 

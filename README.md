@@ -163,9 +163,16 @@ a) ...    b) ...    c) ...    d) ...   (ý đúng: gạch chân/tô đỏ “a)�
 
 Câu 1. Tính ...                        (Phần III)
 Đáp án: -1,5                           (tối đa 4 ký tự: dấu −, dấu phẩy, chữ số)
+
+PHẦN IV. TỰ LUẬN                       (tùy chọn – in y nguyên, giống nhau ở mọi mã đề)
+Câu 1 (1,5 điểm). ...
+Hướng dẫn chấm: ...                    (chỉ in trong bản có lời giải)
+------ HẾT ------
 ```
 
 - Đánh dấu đáp án Phần I bằng một trong các cách: gạch chân, tô đỏ hoặc tô nền chữ cái của phương án đúng; viết `*B.`; hoặc thêm dòng `Đáp án: B`.
+- Phần tự luận bắt đầu từ dòng tiêu đề `PHẦN IV`, `PHẦN II. TỰ LUẬN`, `B. TỰ LUẬN` hoặc `TỰ LUẬN` đến chữ `HẾT`; luôn nằm cuối đề, không bị xáo.
+  Máy chỉ chấm phần trắc nghiệm, điểm tự luận do giáo viên chấm.
 - Nhóm câu dùng chung một đoạn văn: đặt giữa hai dòng `#NHÓM` và `#HẾT NHÓM`, đoạn văn viết ngay sau `#NHÓM`.
   Trong đoạn văn có thể dùng `{start}`, `{end}`, `{q1}`, `{q2}`…; hệ thống sẽ tự điền số câu tương ứng ở từng mã đề.
 - Câu có phương án kiểu “Cả A và B”, “Tất cả đều đúng”, “All of the above” sẽ tự động **không bị đảo** phương án.

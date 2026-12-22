@@ -221,15 +221,19 @@ def sheet_pdf(copies: int = 1, school: str = "", subtitle: str = "", subject: st
 
 @app.get("/api/template.docx")
 def template_docx(subject: str = "toan", n1: int = 12, n2: int = 4, n3: int = 6,
-                  mcq_point: float | None = None, short_point: float | None = None):
+                  mcq_point: float | None = None, short_point: float | None = None,
+                  n4: int = 0, essay_point: float = 1.0):
     """Khung đề gốc (Word) đúng cấu trúc để giáo viên soạn rồi tải lên xáo đề."""
     from smartshuffle.templates import make_template_docx
     if subject not in SUBJECTS:
         raise HTTPException(400, "Môn học không hợp lệ")
+    if not 0 <= n4 <= 10:
+        raise HTTPException(400, "Số câu tự luận phải từ 0 đến 10")
     d = _dims(n1, n2, n3)
     buf = io.BytesIO()
-    make_template_docx(buf, SUBJECTS[subject], *d, mcq_point=mcq_point, short_point=short_point)
-    name = f"Khung_de_{_ascii(SUBJECTS[subject].name)}_{'-'.join(map(str, d))}.docx"
+    make_template_docx(buf, SUBJECTS[subject], *d, mcq_point=mcq_point, short_point=short_point,
+                       n4=n4, essay_point=essay_point)
+    name = f"Khung_de_{_ascii(SUBJECTS[subject].name)}_{'-'.join(map(str, d))}{f'-TL{n4}' if n4 else ''}.docx"
     return Response(buf.getvalue(), headers={"Content-Disposition": f'attachment; filename="{name}"'},
                     media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
 

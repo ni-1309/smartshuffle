@@ -148,11 +148,13 @@ class _Importer:
         return new
 
 
-def _clean_ppr(ppr):
+def _clean_ppr(ppr, keep_ind=False):
     if ppr is None:
         return None
     ppr = copy.deepcopy(ppr)
     for tag in ("w:numPr", "w:pStyle", "w:sectPr", "w:rPr", "w:ind", "w:framePr", "w:pageBreakBefore"):
+        if keep_ind and tag == "w:ind":
+            continue
         e = ppr.find(qn(tag))
         if e is not None:
             ppr.remove(e)
@@ -241,6 +243,7 @@ class ExamWriter:
                     self._passage(q.group, [x.number for x in group_items])
                 last_group = q.group
                 self._question(q, it)
+        self._essay()
         self._end()
         self._footer(version)
         doc.save(path_or_stream)
@@ -254,9 +257,9 @@ class ExamWriter:
             self.body.append(el)
 
     def _para(self, ppr=None, indent_cm: float | None = None, hanging_cm: float | None = None,
-              tabs_cm: list[float] | None = None, keep_next=False, before=2):
+              tabs_cm: list[float] | None = None, keep_next=False, before=2, keep_ind=False):
         p = OxmlElement("w:p")
-        ppr = _clean_ppr(ppr) if ppr is not None else OxmlElement("w:pPr")
+        ppr = _clean_ppr(ppr, keep_ind) if ppr is not None else OxmlElement("w:pPr")
         if keep_next:
             ppr.append(OxmlElement("w:keepNext"))
         if tabs_cm:
@@ -386,6 +389,19 @@ class ExamWriter:
         p.append(_make_run(head + ". ", bold=True))
         p.append(_make_run(rest))
         jc = OxmlElement("w:jc"); jc.set(qn("w:val"), "both"); p.find(qn("w:pPr")).append(jc)
+
+    def _essay(self):
+        """Phần tự luận: chép nguyên văn, mọi mã đề như nhau."""
+        if not self.bank.essay:
+            return
+        for i, (b, is_solution) in enumerate(self.bank.essay.blocks):
+            if is_solution and not self.with_solutions:
+                continue
+            if b.kind == "raw":
+                self._append(self.imp.el(b.el))
+                continue
+            p = self._para(b.ppr, keep_next=i == 0, before=8 if i == 0 else 2, keep_ind=True)
+            self._add_pieces(p, b.pieces)
 
     def _passage(self, gid: int, numbers: list[int]):
         g = self.bank.groups.get(gid)

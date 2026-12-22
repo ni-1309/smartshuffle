@@ -7,6 +7,7 @@ Quy ước soạn đề (xem README):
   a) ...  b) ...  c) ...  d) ...     – các ý Đúng/Sai (Phần II)
   Đáp án: B | ĐSĐS | 2,5             – đáp án (hoặc gạch chân / tô đỏ / thêm * trước phương án đúng)
   Lời giải: ...                      – lời giải (không in vào đề)
+  PHẦN IV. TỰ LUẬN                   – phần tự luận: in y nguyên, giống nhau ở mọi mã đề (không xáo)
   #NHÓM ... #HẾT NHÓM                – nhóm câu dùng chung đoạn văn (giữ nguyên thứ tự trong nhóm)
 """
 from __future__ import annotations
@@ -84,11 +85,25 @@ class Group:
 
 
 @dataclass
+class Essay:
+    """Phần tự luận: giữ nguyên văn, in giống nhau ở mọi mã đề."""
+    # (khối, là lời giải) – lời giải/hướng dẫn chấm chỉ in ở bản dành cho giáo viên
+    blocks: list[tuple[Block, bool]] = field(default_factory=list)
+    numbers: list[int] = field(default_factory=list)
+
+    def summary(self) -> dict:
+        return {"n": len(self.numbers),
+                "lines": [_short(b.text().strip(), 160) or "[▣]" for b, sol in self.blocks if not sol],
+                "has_solution": any(sol for _, sol in self.blocks)}
+
+
+@dataclass
 class Bank:
     questions: list[Question]
     groups: dict[int, Group]
     warnings: list[str]
     source_doc: object = None   # docx.Document nguồn (để sao chép ảnh/đối tượng)
+    essay: Essay | None = None
 
     def by_type(self, qtype: str) -> list[Question]:
         return [q for q in self.questions if q.qtype == qtype]
@@ -99,6 +114,7 @@ class Bank:
             "n_tf": len(self.by_type(TF)),
             "n_short": len(self.by_type(SHORT)),
             "n_groups": len(self.groups),
+            "essay": self.essay.summary() if self.essay else None,
             "warnings": self.warnings,
             "questions": [
                 {
@@ -133,6 +149,23 @@ RE_ANSWER = re.compile(r"^\s*(?:đáp\s*án|đ/a|ĐA|answer)\s*[:.]\s*(.*)$", re
 RE_SOLUTION = re.compile(r"^\s*(?:lời\s*giải|hướng\s*dẫn(?:\s*giải)?|hdg|giải\s*(?:chi\s*tiết)?\s*[:.])", re.I)
 RE_GROUP_BEGIN = re.compile(r"^\s*[\[#]\s*(?:nhóm|nhom|group)\b", re.I)
 RE_GROUP_END = re.compile(r"^\s*(?:[\[#]\s*/\s*(?:nhóm|nhom|group)|#\s*(?:hết|het)\s*(?:nhóm|nhom)|#\s*end\s*group)", re.I)
+
+# "PHẦN IV", "PHẦN II. TỰ LUẬN (3 điểm)", "B. TỰ LUẬN", "II. Tự luận", "TỰ LUẬN"
+RE_ESSAY = re.compile(
+    r"^\s*(?:"
+    r"PH[ẦA]N\s+(?:IV|4)\b"
+    r"|(?:PH[ẦA]N\s+(?:(?:IV|III|II|I|[1-4]|[A-D])\b\s*[.:)–-]*\s*)?|(?:IV|III|II|I)\s*[.:)–-]+\s*(?:PH[ẦA]N\s+)?)"
+    r"(?:(?:câu hỏi|bài tập)\s+)?tự\s+luận\s*(?:$|[.:(\d–-])"
+    r"|(?-i:(?:[A-D]\s*[.:)–-]+\s*)?(?:PHẦN\s+)?(?:(?:CÂU HỎI|BÀI TẬP)\s+)?TỰ\s+LUẬN)\s*(?:$|[.:(\d–-])"
+    r")", re.I)
+# Tiêu đề phần trắc nghiệm đứng sau phần tự luận
+RE_OBJECTIVE = re.compile(r"trắc\s*nghiệm|đúng\s*[/–-]?\s*sai|trả\s*lời\s*ngắn|lựa\s*chọn", re.I)
+RE_OBJECTIVE_HEAD = re.compile(r"^\s*(?:(?:[A-D]|I{1,3})\s*[.:)–-]+\s*)?(?:PHẦN\s+)?TRẮC\s+NGHIỆM\b")
+RE_ESSAY_Q = re.compile(r"^\s*(?:câu|bài)\s*(\d+)\b", re.I)
+RE_ESSAY_SOL = re.compile(
+    r"^\s*(?:đáp\s*án|đ/a\b|lời\s*giải|hướng\s*dẫn\s*(?:chấm|giải|trả\s*lời|[:.]|$)|hdg\b|hdc\b|biểu\s*điểm"
+    r"|gợi\s*ý\s*(?:chấm|giải|trả\s*lời|đáp\s*án)|giải\s*(?:chi\s*tiết)?\s*[:.])", re.I)
+RE_END = re.compile(r"^[\s\-–—_.*=]*H[ẾE]T[\s\-–—_.*=]*$")
 
 RE_FIXED = re.compile(
     r"(cả|tất cả)\s+(?:\w+\s+){0,3}(đều|đúng|sai|trên)|"
@@ -181,6 +214,9 @@ class _Parser:
         self.section: int | None = None
         self.group: Group | None = None
         self.group_has_q = False
+        self.essay: Essay | None = None
+        self.essay_mode = ""        # '' | 'on' (đang đọc) | 'end' (đã gặp HẾT)
+        self.essay_sol = False
 
     # -------------------------------------------------------------
     def run(self) -> Bank:
@@ -201,9 +237,13 @@ class _Parser:
                             self.add_block(Block("raw", el=copy.deepcopy(sub)))
         self.finish_question()
         self.finalize()
-        return Bank(self.questions, self.groups, self.warnings, self.doc)
+        return Bank(self.questions, self.groups, self.warnings, self.doc, self.essay)
 
     def add_block(self, block: Block):
+        if self.essay_mode:
+            if self.essay_mode == "on":
+                self.essay.blocks.append((block, self.essay_sol))
+            return
         if self.q is None:
             if self.group is not None and not self.group_has_q:
                 self.group.passage.append(block)
@@ -231,6 +271,26 @@ class _Parser:
         has_obj = any(pc.kind == "obj" for pc in pieces)
         ppr = p.find(qn("w:pPr"))
         if not text and not has_obj:
+            return
+
+        if RE_ESSAY.match(text) and len(text) < 400 and not (
+                self.mode == "choices" and len(self.q.choices) < 4
+                and text.startswith("ABCD"[len(self.q.choices)])):
+            self.finish_question()
+            self.group = None
+            self.essay = self.essay or Essay()
+            self.essay_mode, self.essay_sol = "on", False
+            self.essay.blocks.append((Block("para", pieces, ppr=ppr), False))
+            return
+        if self.essay_mode:
+            if (RE_PART.match(text) and RE_OBJECTIVE.search(text)) or RE_OBJECTIVE_HEAD.match(text):
+                self.essay_mode = ""        # phần trắc nghiệm đặt sau phần tự luận
+            else:
+                self.essay_paragraph(text, pieces, ppr)
+                return
+        if RE_END.match(text):
+            self.finish_question()
+            self.group = None
             return
 
         if RE_GROUP_END.match(text):
@@ -301,6 +361,32 @@ class _Parser:
                 return
 
         self.add_block(Block("para", pieces, ppr=ppr))
+
+    def essay_paragraph(self, text: str, pieces, ppr):
+        mq = RE_ESSAY_Q.match(text)
+        if self.essay_mode == "end":
+            if mq:
+                self._warn_once("Tự luận: nội dung sau chữ HẾT không được đưa vào đề.")
+            return
+        if RE_END.match(text):
+            self.essay_mode = "end"
+            return
+        if RE_ESSAY_SOL.match(text):
+            self.essay_sol = True
+        elif mq:
+            n = int(mq.group(1))
+            # Trong hướng dẫn chấm, "Câu 1" lặp lại số câu đã có -> vẫn là lời giải, không in vào đề
+            if not (self.essay_sol and self.essay.numbers and n <= max(self.essay.numbers)):
+                self.essay_sol = False
+                self.essay.numbers.append(n)
+        if ppr is not None and ppr.find(qn("w:numPr")) is not None and not self.essay_sol:
+            self._warn_once("Tự luận: có dòng đánh số tự động của Word, số này không được giữ. "
+                            "Hãy gõ trực tiếp số câu, a), b)…")
+        self.essay.blocks.append((Block("para", pieces, ppr=ppr), self.essay_sol))
+
+    def _warn_once(self, msg: str):
+        if msg not in self.warnings:
+            self.warnings.append(msg)
 
     def _add_choices(self, pieces, labels, target: list[Choice]):
         offsets = []

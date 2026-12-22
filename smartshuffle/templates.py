@@ -16,7 +16,8 @@ def _fmt(x: float) -> str:
 
 
 def make_template_docx(stream, subject: SubjectStructure, n1: int, n2: int, n3: int,
-                       mcq_point: float | None = None, short_point: float | None = None):
+                       mcq_point: float | None = None, short_point: float | None = None,
+                       n4: int = 0, essay_point: float = 1.0):
     mcq_point = subject.mcq_point if mcq_point is None else mcq_point
     short_point = subject.short_point if short_point is None else short_point
     doc = Document()
@@ -43,9 +44,9 @@ def make_template_docx(stream, subject: SubjectStructure, n1: int, n2: int, n3: 
 
     name = subject.exam_name or "MÔN HỌC"
     para(f"KHUNG ĐỀ GỐC – {name}", True, size=14, color=BLUE, align=WD_ALIGN_PARAGRAPH.CENTER)
-    total = n1 * mcq_point + n2 * 1.0 + n3 * short_point
+    total = n1 * mcq_point + n2 * 1.0 + n3 * short_point + n4 * essay_point
     parts = [f"Phần I: {n1} câu" if n1 else "", f"Phần II: {n2} câu" if n2 else "",
-             f"Phần III: {n3} câu" if n3 else ""]
+             f"Phần III: {n3} câu" if n3 else "", f"Tự luận: {n4} câu" if n4 else ""]
     para(" · ".join(p for p in parts if p) + f" · Tổng điểm tối đa: {_fmt(total)}", italic=True,
          color=GRAY, align=WD_ALIGN_PARAGRAPH.CENTER)
     for line in ("Hướng dẫn: thay nội dung trong dấu [ ] bằng câu hỏi của thầy/cô (được dùng công thức, hình ảnh, bảng).",
@@ -86,5 +87,13 @@ def make_template_docx(stream, subject: SubjectStructure, n1: int, n2: int, n3: 
             p.add_run(f"Câu {q}. ").bold = True
             p.add_run(f"[Nội dung câu hỏi {q}]")
             para("Đáp án: ")
+    if n4:
+        p = para()
+        p.add_run("PHẦN IV. TỰ LUẬN").bold = True
+        for q in range(1, n4 + 1):
+            p = para()
+            p.add_run(f"Câu {q} ({_fmt(essay_point)} điểm). ").bold = True
+            p.add_run(f"[Nội dung câu tự luận {q} – giữ nguyên ở mọi mã đề]")
+            para("Hướng dẫn chấm: ")
     para("------ HẾT ------", True, align=WD_ALIGN_PARAGRAPH.CENTER)
     doc.save(stream)
