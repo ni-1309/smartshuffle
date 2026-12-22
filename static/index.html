@@ -606,13 +606,24 @@ function filesHtml(m) {
   const pr = n => `/api/exams/${m.id}/print/${encodeURIComponent(n)}`;
   const pair = (n, label = "Word") => has(n) ? `<a href="${dl(n)}">${IC("download", 15)}${label}</a><a target="_blank" href="${pr(n)}">${IC("printer", 15)}In</a>` : "";
   const zip = m.files.find(n => n.endsWith(".zip"));
-  const rows = m.versions.map(v => `<tr><td><b>${esc(v.code)}</b></td><td class="acts">${pair(`De_${v.code}.docx`)}</td>
+  const ec = INFO.ecamle && /@ecamle\.sso$/.test((ME && ME.email) || "");
+  const rows = m.versions.map(v => `<tr><td><b>${esc(v.code)}</b></td><td class="acts">${pair(`De_${v.code}.docx`)}${ec ? `<a href="#" onclick="publishEcamle('${m.id}','${esc(v.code)}',this);return false" title="Tạo bài kiểm tra trực tuyến trong Kho học liệu của eCamLe">${IC("send", 15)}Đăng lên eCamLe</a>` : ""}</td>
       <td class="acts">${pair(`De_${v.code}_DapAn_LoiGiai.docx`) || "–"}</td></tr>`).join("");
   return `<div class="tbl-wrap" style="max-height:none;margin-top:10px"><table>
       <tr><th>Mã đề</th><th>Đề thi</th><th>Đáp án &amp; lời giải</th></tr>${rows}
       <tr><td>Chung</td><td class="acts">${has("Bang_dap_an.docx") ? `<span>Bảng đáp án</span>${pair("Bang_dap_an.docx")}` : ""}${has("Bang_dap_an.xlsx") ? `<a href="${dl("Bang_dap_an.xlsx")}">${IC("table", 15)}Excel</a>` : ""}</td>
         <td class="acts">${has("Phieu_tra_loi.pdf") ? `<span>Phiếu tô</span><a target="_blank" href="${dl("Phieu_tra_loi.pdf")}">${IC("printer", 15)}PDF</a>` : ""}</td></tr>
     </table></div>` + (zip ? `<div style="margin-top:12px"><a class="btn" href="${dl(zip)}">${IC("download")}Tải tất cả (.zip)</a></div>` : "");
+}
+async function publishEcamle(id, code, el) {
+  if (!confirm(`Đăng mã đề ${code} thành bài kiểm tra trực tuyến trong Kho học liệu của eCamLe?\nBài được lưu ở dạng chưa chia sẻ; thầy/cô kiểm tra lại rồi mới chia sẻ cho học sinh.`)) return;
+  const old = el.innerHTML; el.innerHTML = `<span class="spinner" style="border-color:var(--brand);border-right-color:transparent"></span> Đang gửi…`;
+  try {
+    const r = await api(`/api/exams/${id}/ecamle`, {method: "POST", body: form({code})});
+    el.innerHTML = IC("check", 15) + "Đã đăng";
+    const more = r.n_objects ? `\n\nCó ${r.n_objects} chỗ là hình ảnh hoặc công thức, hiện ghi “[hình/công thức]” – cần bổ sung trên eCamLe.` : "";
+    if (confirm(`Đã đăng ${r.n_questions} câu lên eCamLe.${more}\n\nMở Kho học liệu của eCamLe?`)) window.open(r.url, "_blank");
+  } catch (e) { el.innerHTML = old; alert(e.message); }
 }
 function keyTable(m) {
   return `<div class="tbl-wrap" style="margin-top:12px"><table><tr><th>Mã đề</th><th>Phần I</th><th>Phần II</th><th>Phần III</th></tr>` +

@@ -108,6 +108,11 @@ python desktop.py                          # bản máy tính, cổng 8765, tự
 uvicorn app:app --port 8000                # bản web nhiều giáo viên
 ```
 
+Khi giáo viên vào SmartShuffle từ eCamLe, mỗi mã đề trong danh sách bộ đề có nút **Đăng lên eCamLe**: mã đề đó trở thành
+bài tập trắc nghiệm (đủ 3 phần, đúng đáp án) trong *Kho học liệu → Bài tập trắc nghiệm* của giáo viên, ở trạng thái chưa chia sẻ.
+Hình ảnh / công thức hiện là “[hình/công thức]” để giáo viên sửa trước khi chia sẻ. Yêu cầu được ký HMAC bằng cùng khóa chung.
+Cách bật phía eCamLe: xem `docs/SMARTSHUFFLE.md` trong kho eCamLe.
+
 ## Dựng bộ cài
 
 **Tự động (khuyên dùng):** đẩy mã lên GitHub; workflow `.github/workflows/build.yml` sẽ dựng trên máy Windows và Linux của GitHub:

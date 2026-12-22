@@ -220,7 +220,7 @@ def verify_sso_token(token: str, secret: str, issuer: str = "ecamle", max_age: i
 
 def sso_user(issuer: str, ext_uid: str, name: str = "", school: str = "") -> User:
     """Tài khoản gắn với người dùng của hệ thống ngoài (không đăng nhập được bằng mật khẩu)."""
-    email = f"{ext_uid.lower()}@{issuer}.sso"
+    email = f"{ext_uid}@{issuer}.sso"          # giữ nguyên hoa/thường: mã người dùng eCamLe phân biệt
     with _lock, _conn() as c:
         row = c.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
         if row:

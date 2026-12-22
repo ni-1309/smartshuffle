@@ -11,11 +11,16 @@ Hai chế độ chạy (biến môi trường SMARTSHUFFLE_MODE):
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import io
 import ipaddress
 import json
 import os
 import socket
+import time
+import urllib.error
+import urllib.request
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -291,6 +296,45 @@ def sso_ecamle(request: Request, t: str = ""):
     resp = RedirectResponse("/", status_code=303)
     _set_session(resp, request, u.id)
     return resp
+
+
+def _ecamle_uid(user) -> str:
+    email = getattr(user, "email", "") or ""
+    return email[:-len("@ecamle.sso")] if email.endswith("@ecamle.sso") else ""
+
+
+@app.post("/api/exams/{exam_id}/ecamle")
+def publish_ecamle(exam_id: str, code: str = Form(...), user=Depends(current_user)):
+    """Gửi một mã đề sang eCamLe thành bài kiểm tra trực tuyến (bản nháp, giáo viên tự chia sẻ cho học sinh)."""
+    uid = _ecamle_uid(user)
+    if not (ECAMLE_SECRET and ECAMLE_URL) or _desktop():
+        raise HTTPException(404, "Chưa bật liên kết eCamLe.")
+    if not uid:
+        raise HTTPException(400, "Hãy mở SmartShuffle từ eCamLe (mục Xáo đề – Chấm bài) để đăng bài lên eCamLe.")
+    ws = Workspace(user.id)
+    _exam_or_404(ws, exam_id)
+    try:
+        quiz = service.ecamle_quiz(ws, exam_id, code)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    body = json.dumps({"uid": uid, **quiz}, ensure_ascii=False).encode()
+    ts = str(int(time.time()))
+    sig = hmac.new(ECAMLE_SECRET.encode(), ts.encode() + b"." + body, hashlib.sha256).hexdigest()
+    req = urllib.request.Request(ECAMLE_URL + "/api/smartshuffle/quiz", data=body, method="POST", headers={
+        "Content-Type": "application/json", "X-EduFlow": "1", "X-SS-Timestamp": ts, "X-SS-Signature": sig})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            res = json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.loads(e.read()).get("error", {}).get("message") or ""
+        except Exception:
+            msg = ""
+        raise HTTPException(502, msg or f"eCamLe từ chối (lỗi {e.code}).")
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise HTTPException(502, "Không kết nối được eCamLe. Thử lại sau.")
+    return {"ok": True, "n_questions": len(quiz["questions"]), "n_objects": quiz["n_objects"],
+            "url": res.get("url") or ECAMLE_URL + "/hoc-lieu#bai-tap"}
 
 
 @app.post("/api/auth/logout")

@@ -466,3 +466,51 @@ def print_pdf(ws: Workspace, exam_id: str, name: str) -> str:
     if not os.path.exists(out):
         raise RuntimeError("Không chuyển được sang PDF.")
     return out
+
+
+# ------------------------------------------------------------------ đăng bộ đề lên eCamLe (bài kiểm tra trực tuyến)
+_OBJ_TXT = "[hình/công thức]"
+
+
+def _plain(s: str) -> str:
+    from . import ooxml
+    s = s.replace(ooxml.OBJ, " " + _OBJ_TXT + " ").replace("\t", " ")
+    return re.sub(r"[ \u00a0]+", " ", re.sub(r"\s*\n\s*", "\n", s)).strip()
+
+
+def ecamle_quiz(ws: Workspace, exam_id: str, code: str) -> dict:
+    """Một mã đề → bài kiểm tra dạng của eCamLe: {title, subject, questions[], n_objects}.
+    Câu hỏi: single {q, options, answer}, tf {q, options, answers}, short {q, key, points}. Nội dung chỉ là chữ:
+    hình ảnh / công thức được thay bằng “[hình/công thức]” (n_objects cho biết số chỗ cần giáo viên xem lại)."""
+    meta = load_exam(ws, exam_id)
+    v = next((x for x in meta["versions"] if same_code(x["code"], code)), None)
+    if v is None:
+        raise ValueError("Không có mã đề này trong bộ đề.")
+    bank = parse_docx(os.path.join(ws.exam_dir(exam_id), "de_goc.docx"))
+    qmap = {q.uid: q for q in bank.questions}
+    short_point = float(meta["subject"].get("short_point") or 0.25)
+    out, seen_groups, n_obj = [], set(), 0
+    for t in (MCQ, TF, SHORT):
+        for it in v["parts"].get(t, []):
+            q = qmap.get(it["uid"])
+            if q is None:
+                raise ValueError("Đề gốc đã thay đổi, không khớp với bộ đề. Hãy xáo lại.")
+            stem = "\n".join(b.text() for b in q.stem)
+            if q.group and q.group not in seen_groups and q.group in bank.groups:
+                seen_groups.add(q.group)
+                stem = "\n".join(b.text() for b in bank.groups[q.group].passage) + "\n\n" + stem
+            explain = _plain("\n".join(b.text() for b in q.solution))
+            text = _plain(stem)
+            if t == SHORT:
+                item = {"type": "short", "q": text, "options": [], "key": str(it["answer"] or ""),
+                        "points": 0.5 if short_point >= 0.5 else 0.25, "explain": explain}
+            else:
+                src = q.choices if t == MCQ else q.statements
+                opts = [_plain(src[i].text()) for i in it["perm"]] if it["perm"] else [_plain(c.text()) for c in src]
+                item = {"type": "single", "q": text, "options": opts, "answer": int(it["answer"] or 0), "explain": explain} \
+                    if t == MCQ else {"type": "tf", "q": text, "options": opts,
+                                      "answers": [bool(x) for x in it["answer"]], "explain": explain}
+            n_obj += sum(s.count(_OBJ_TXT) for s in [item["q"], *item.get("options", [])])
+            out.append(item)
+    return {"title": f"{meta['title']} – Mã đề {v['code']}", "subject": meta["subject"]["name"],
+            "questions": out, "n_objects": n_obj}
