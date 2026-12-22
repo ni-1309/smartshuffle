@@ -145,8 +145,13 @@
   };
   $("#importKey").onchange = async ev => {
     const f = ev.target.files[0]; if (!f) return;
-    try { const d = JSON.parse(await f.text()); const n = mergeExams(Array.isArray(d) ? d : [d]); toast(n ? `Đã nhập ${n} bộ đề.` : "Tệp không đúng định dạng đáp án SmartShuffle.", n ? "ok" : "err"); }
-    catch { toast("Không đọc được tệp đáp án.", "err"); }
+    try {
+      // Tệp Excel tải từ web; tệp .json của bản cũ vẫn nạp được
+      const xlsx = /\.xlsx$/i.test(f.name) || /spreadsheetml/.test(f.type);
+      const d = xlsx ? examFromSheets(await readXlsx(await f.arrayBuffer(), true)) : JSON.parse(await f.text());
+      const n = mergeExams(Array.isArray(d) ? d : [d]);
+      toast(n ? `Đã nhập ${n} bộ đề.` : "Tệp không đúng định dạng đáp án SmartShuffle.", n ? "ok" : "err");
+    } catch (e) { toast(e instanceof SyntaxError ? "Không đọc được tệp đáp án." : e.message || "Không đọc được tệp đáp án.", "err"); }
     ev.target.value = ""; renderExamList();
   };
 
@@ -270,7 +275,7 @@
   const normTF = v => String(v ?? "").toUpperCase().replace(/[^ĐDSTF]/g, "").replace(/[DT]/g, "Đ").replace(/F/g, "S").slice(0, 4).padEnd(4, "-");
 
   // Đọc tệp Excel (.xlsx) không cần thư viện ngoài: giải nén ZIP bằng DecompressionStream
-  async function readXlsx(buf) {
+  async function readXlsx(buf, allSheets) {
     const dv = new DataView(buf), u8 = new Uint8Array(buf);
     let eocd = -1;
     for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
@@ -292,10 +297,14 @@
     const xml = s => new DOMParser().parseFromString(s, "application/xml");
     const ssx = await text("xl/sharedStrings.xml");
     const shared = ssx ? Array.from(xml(ssx).getElementsByTagName("si")).map(si => Array.from(si.getElementsByTagName("t")).map(t => t.textContent).join("")) : [];
-    const sheet = Object.keys(files).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort((a, b) => parseInt(a.match(/\d+/)) - parseInt(b.match(/\d+/)))[0];
-    if (!sheet) throw new Error("Không thấy trang tính trong tệp Excel.");
+    const sheets = Object.keys(files).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort((a, b) => parseInt(a.match(/\d+/)) - parseInt(b.match(/\d+/)));
+    if (!sheets.length) throw new Error("Không thấy trang tính trong tệp Excel.");
+    const out = [];
+    for (const name of allSheets ? sheets : sheets.slice(0, 1)) out.push(await sheetRows(name));
+    return allSheets ? out : out[0];
+    async function sheetRows(name) {
     const rows = [];
-    for (const c of xml(await text(sheet)).getElementsByTagName("c")) {
+    for (const c of xml(await text(name)).getElementsByTagName("c")) {
       const ref = c.getAttribute("r") || "", m = ref.match(/^([A-Z]+)(\d+)$/); if (!m) continue;
       const col = m[1].split("").reduce((s, ch) => s * 26 + ch.charCodeAt(0) - 64, 0) - 1, row = +m[2] - 1;
       const t = c.getAttribute("t"), v = c.getElementsByTagName("v")[0];
@@ -303,7 +312,25 @@
       if (!t || t === "n") { const x = parseFloat(val); if (!isNaN(x)) val = String(Math.round(x * 1e6) / 1e6); }
       (rows[row] = rows[row] || [])[col] = val ?? "";
     }
-    return rows.map(r => Array.from(r || [], x => x ?? ""));
+    return Array.from(rows, r => Array.from(r || [], x => x ?? ""));
+    }
+  }
+  /** Tệp "Đáp án cho điện thoại (Excel)" của web: bảng đáp án + trang thông tin (cột C = tên trường) → bài thi */
+  function examFromSheets(sheets) {
+    const info = sheets.find(rows => rows.some(r => r[2] === "format" && r[1] === "smartshuffle-key/1"));
+    if (!info) throw new Error("Tệp Excel không có trang “Thong tin”. Tải lại bằng nút “Đáp án cho điện thoại” trên web, hoặc tạo bài thi mới rồi chọn Nhập Excel.");
+    const e = { subject: {} };
+    for (const r of info.slice(1)) {
+      const f = String(r[2] || "").trim(), v = String(r[1] ?? "").trim(); if (!f) continue;
+      if (f.startsWith("subject.")) { const n = f.slice(8); e.subject[n] = /^n_|_point$/.test(n) ? Number(v.replace(",", ".")) : v; }
+      else e[f] = v;
+    }
+    const s = e.subject, nums = [s.n_mcq, s.n_tf, s.n_short, s.mcq_point, s.short_point];
+    if (!e.id || !s.code || !nums.every(Number.isFinite)) throw new Error("Trang “Thong tin” trong tệp Excel bị thiếu dữ liệu.");
+    const table = parseKeyTable(sheets.find(rows => rows !== info) || []);
+    e.versions = Object.entries(table).map(([code, k]) => ({ code, key: fitKey({
+      mcq: Array.from(k.mcq, x => x || ""), tf: Array.from(k.tf, x => x || "----"), short: Array.from(k.short, x => x || "") }, s) }));
+    return e;
   }
   function readCsv(t) {
     t = t.replace(/^\ufeff/, "");

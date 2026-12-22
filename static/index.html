@@ -729,7 +729,7 @@ async function loadExamList() {
       </div>
       <div class="row" style="margin-top:12px"><button class="btn secondary sm" onclick="openExam('${e.id}')">${IC("download", 16)}Tải &amp; in</button>
       <button class="btn secondary sm" onclick="gradeExam('${e.id}')">${IC("camera", 16)}Chấm bài</button>
-      <a class="btn ghost sm" href="/api/exams/${e.id}/mobile.json" title="Dùng khi điện thoại không kết nối được">${IC("phone", 16)}Đáp án cho điện thoại</a>
+      <a class="btn ghost sm" href="/api/exams/${e.id}/mobile.xlsx" title="Tệp Excel, dùng khi điện thoại không kết nối được">${IC("phone", 16)}Đáp án cho điện thoại (Excel)</a>
       <button class="btn danger sm" onclick="delExam('${e.id}')">${IC("trash", 16)}Xóa</button></div><div id="ex-${e.id}"></div></div>`; }).join("")
     : `<div class="card"><div class="note">Chưa có bộ đề. <a href="#" onclick="showTab('tao');return false">Xáo đề ngay</a>.</div></div>`;
 }

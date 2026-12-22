@@ -469,11 +469,12 @@ def exam_print(exam_id: str, name: str, ws: Workspace = Depends(workspace)):
                         headers={"Content-Disposition": f'inline; filename="{os.path.basename(path)}"'})
 
 
-@app.get("/api/exams/{exam_id}/mobile.json")
+@app.get("/api/exams/{exam_id}/mobile.xlsx")
 def exam_mobile_file(exam_id: str, ws: Workspace = Depends(workspace)):
-    data = service.mobile_exam(_exam_or_404(ws, exam_id))
-    return Response(json.dumps(data, ensure_ascii=False), media_type="application/json",
-                    headers={"Content-Disposition": f'attachment; filename="DapAn_{exam_id}.json"'})
+    """Đáp án dạng Excel để nạp vào điện thoại (Cấu hình bài thi → Nhập tệp đáp án)."""
+    return Response(service.mobile_xlsx(_exam_or_404(ws, exam_id)),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="DapAn_{exam_id}.xlsx"'})
 
 
 # ------------------------------------------------------------------ chấm trên web

@@ -406,6 +406,58 @@ def mobile_exam(meta: dict) -> dict:
     }
 
 
+_INFO_ROWS = (("id", "Mã bài thi"), ("title", "Tên bài thi"), ("created", "Ngày tạo"))
+_SUBJECT_ROWS = (("code", "Mã môn"), ("name", "Môn học"), ("n_mcq", "Số câu Phần I"), ("n_tf", "Số câu Phần II"),
+                 ("n_short", "Số câu Phần III"), ("mcq_point", "Điểm mỗi câu Phần I"),
+                 ("short_point", "Điểm mỗi câu Phần III"))
+
+
+def mobile_xlsx(meta: dict) -> bytes:
+    """Tệp Excel đáp án để nạp vào điện thoại khi không kết nối được.
+
+    Trang 1 "Dap an": bảng "Mã đề | I.1 … | II.1 … | III.1 …" (cùng dạng Bang_dap_an.xlsx, giáo viên xem/sửa được).
+    Trang 2 "Thong tin": tên bài, môn, cấu trúc, thang điểm – cột C là tên trường để ứng dụng đọc.
+    """
+    e = mobile_exam(meta)
+    s = e["subject"]
+    head, fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="1F5FAD")
+    wb = Workbook()
+    sh = wb.active
+    sh.title = "Dap an"
+    sh.append(["Mã đề"] + [f"{r}.{i}" for r, n in (("I", s["n_mcq"]), ("II", s["n_tf"]), ("III", s["n_short"]))
+                           for i in range(1, n + 1)])
+    for v in e["versions"]:
+        k = v["key"]
+        row = [str(v["code"])]
+        for part, n in (("mcq", s["n_mcq"]), ("tf", s["n_tf"]), ("short", s["n_short"])):
+            vals = [str(x) for x in k[part][:n]]
+            row += vals + [""] * (n - len(vals))
+        sh.append(row)
+    for row in sh.iter_rows():
+        for c in row:
+            c.alignment = Alignment(horizontal="center")
+            c.number_format = "@"          # dạng văn bản: giữ mã đề 001, đáp án 0,50
+    sh.freeze_panes = "B2"
+
+    info = wb.create_sheet("Thong tin")
+    info.append(["Thông tin", "Giá trị", "Tên trường (không sửa)"])
+    info.append(["Định dạng", e["format"], "format"])
+    for name, label in _INFO_ROWS:
+        info.append([label, e[name], name])
+    for name, label in _SUBJECT_ROWS:
+        info.append([label, s[name], f"subject.{name}"])
+    for c in info["B"]:
+        if isinstance(c.value, str):
+            c.data_type = "s"              # tên bài bắt đầu bằng "=" không bị hiểu là công thức
+    for col, w in zip("ABC", (24, 48, 24)):
+        info.column_dimensions[col].width = w
+    for c in list(sh[1]) + list(info[1]):
+        c.font, c.fill = head, fill
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
 _RESULT_KEYS = {"sbd", "made", "code_used", "answers", "p1_ok", "p2_counts", "p3_ok", "score_p1", "score_p2",
                 "score_p3", "total", "n_p1_correct", "n_p3_correct", "time", "file", "device", "ok"}
 

@@ -51,7 +51,7 @@ data, _ = simulate_photo(img, rng, 0)
 r = c.post(f"/api/exams/{m['id']}/grade", files={"files": ("p.jpg", data)}).json()[0]
 assert r["ok"] and r["total"] == 10.0, r
 for u in ("/api/sheet.pdf", f"/api/exams/{m['id']}/results.xlsx", "/m/", "/m/omr.js", "/api/pair",
-          f"/api/exams/{m['id']}/mobile.json"):
+          f"/api/exams/{m['id']}/mobile.xlsx"):
     assert c.get(u).status_code == 200, u
 if WEB:
     pdf = c.get(f"/api/exams/{m['id']}/print/De_{v['code']}.docx")
