@@ -183,6 +183,14 @@ def _fonts():
         pdfmetrics.registerFont(TTFont("SSB", os.path.join(FONT_DIR, "DejaVuSans-Bold.ttf")))
 
 
+def subject_with_grade(subject: str, grade: str = "") -> str:
+    """Tên môn in trên phiếu: ("Toán", "12") -> "Toán 12"; không lặp nếu tên môn đã ghi khối."""
+    subject, grade = subject.strip(), str(grade or "").strip()
+    if not subject or grade not in ("10", "11", "12") or subject.split()[-1] in ("10", "11", "12"):
+        return subject
+    return f"{subject} {grade}"
+
+
 def render_pdf(path_or_stream, copies: int = 1, title: str = "PHIẾU TRẢ LỜI TRẮC NGHIỆM",
                subtitle: str = "", school: str = "", dims=(40, 8, 6), subject: str = "",
                form: str = "ck", ids=None):

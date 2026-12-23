@@ -18,7 +18,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from . import omr
 from .grading import score
 from .parser import Bank, parse_docx
-from .sheet import render_pdf
+from .sheet import render_pdf, subject_with_grade
 from .shuffler import ShuffleOptions, Version, shuffle
 from .structure import MCQ, TF, SHORT, SHEET_MAX, get_subject
 from .writer import ExamInfo, ExamWriter, write_answer_key
@@ -122,7 +122,7 @@ def check_structure(bank: Bank, subject_code: str) -> list[str]:
 
 # ------------------------------------------------------------------ generate
 def generate(ws: Workspace, token: str, subject_code: str, opts: ShuffleOptions, info: ExamInfo,
-             with_solutions: bool = True, title: str = "") -> dict:
+             with_solutions: bool = True, title: str = "", grade: str = "") -> dict:
     bank = ws.load_bank(token)
     subject = get_subject(subject_code)
     if subject.code == "custom":
@@ -159,8 +159,9 @@ def generate(ws: Workspace, token: str, subject_code: str, opts: ShuffleOptions,
     form = "tn" if "TỐT NGHIỆP" in info.exam_title.upper() else ("gk" if "GIỮA" in info.exam_title.upper() else "ck")
     if form == "tn":   # thi tốt nghiệp: phiếu chung mọi môn theo mẫu của Bộ (40-8-6)
         dims = (40, 8, 6)
-    render_pdf(os.path.join(folder, "Phieu_tra_loi.pdf"), copies=1, dims=dims, subject=info.subject_name, form=form,
-               subtitle=f"{info.exam_title} – Môn {info.subject_name}", school=info.school)
+    sheet_subject = subject_with_grade(info.subject_name, grade)
+    render_pdf(os.path.join(folder, "Phieu_tra_loi.pdf"), copies=1, dims=dims, subject=sheet_subject, form=form,
+               subtitle=f"{info.exam_title} – Môn {sheet_subject}", school=info.school)
     files.append("Phieu_tra_loi.pdf")
 
     meta = {

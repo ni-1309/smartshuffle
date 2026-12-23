@@ -288,6 +288,7 @@
       <div><label>Kỳ thi / kiểm tra</label><input type="text" id="exam_title" value="KỲ THI THỬ TỐT NGHIỆP THPT"></div>
       <div><label>Năm học</label><input type="text" id="school_year" placeholder="NĂM HỌC 2026 – 2027"></div>
       <div><label>Tên môn in trên đề</label><input type="text" id="subject_name"></div>
+      <div><label>Khối (in trên phiếu tô)</label><select id="grade"><option value="">Không ghi</option><option>10</option><option>11</option><option>12</option></select></div>
       <div><label>Thời gian (phút)</label><input type="number" id="minutes" min="10" max="240"></div>
       <div><label>Số mã đề</label><input type="number" id="n_versions" value="4" min="1" max="50"></div>
       <div><label>Mã đề bắt đầu</label><input type="number" id="start_code" value="101" min="1" max="999"></div>
@@ -329,8 +330,13 @@
     <div class="msg info" id="formNote" style="margin-top:12px"></div>
   </div>
   <div class="card">
-    <h2><span class="step">2</span>Môn học</h2>
+    <h2><span class="step">2</span>Môn học và khối</h2>
     <div class="subjects" id="subjGrid"></div>
+    <div class="row" id="gradeRow" style="margin-top:14px;align-items:center">
+      <b style="font-size:14px">Khối</b>
+      <div class="seg" id="gradeSeg"><button data-g="10">10</button><button data-g="11">11</button><button data-g="12">12</button><button data-g="" class="on">Không ghi</button></div>
+      <span class="note" id="gradeNote"></span>
+    </div>
   </div>
   <div class="card">
     <h2><span class="step">3</span>Cấu trúc bài làm <span class="tag" id="tplName" style="margin-left:auto"></span></h2>
@@ -604,7 +610,7 @@ $("#genBtn").onclick = async () => {
   const btn = $("#genBtn"); btn.disabled = true; btn.innerHTML = `<span class="spinner"></span> Đang xáo đề…`;
   const fd = new FormData();
   fd.append("token", TOKEN); fd.append("subject", $("#subject").value);
-  for (const id of ["department","school","exam_title","school_year","subject_name","minutes","n_versions","start_code","seed"]) fd.append(id, $("#" + id).value);
+  for (const id of ["department","school","exam_title","school_year","subject_name","grade","minutes","n_versions","start_code","seed"]) fd.append(id, $("#" + id).value);
   for (const id of ["shuffle_questions","shuffle_choices","balance_answers","shuffle_statements","pick_from_bank","random_codes","include_original","with_solutions","official"]) fd.append(id, $("#" + id).checked);
   $("#genOutCard").classList.remove("hidden");
   try {
@@ -702,6 +708,11 @@ function fit10() {
   renderTpl();
 }
 $("#fit10").onclick = fit10;
+document.querySelectorAll("#gradeSeg button").forEach(b => b.onclick = () => {
+  TPL.grade = b.dataset.g;
+  document.querySelectorAll("#gradeSeg button").forEach(x => x.classList.toggle("on", x === b));
+  renderTpl();
+});
 function renderTpl() {
   if (!SUBJECTS.length) return;
   let d = tplDims();
@@ -715,13 +726,15 @@ function renderTpl() {
   const sbd = +$("#sbdN").value, made = +$("#madeN").value;
   $("#tplName").textContent = `Phiếu ${sd.join("-")} · SBD ${sbd} · MĐ ${made}`;
   $("#tplPreview").innerHTML = SSLayout.previewSVG(...sd, {sbd, made});
-  $("#tplCap").textContent = `${FORMS[TPL.form].name} · ${s.code === "custom" ? "Tùy chỉnh" : s.name}`;
+  $("#tplCap").textContent = `${FORMS[TPL.form].name} · ${s.code === "custom" ? "Tùy chỉnh" : s.name + (TPL.grade ? " " + TPL.grade : "")}`;
+  $("#gradeRow").classList.toggle("hidden", s.code === "custom");
+  $("#gradeNote").textContent = `Phiếu ghi: Môn ${s.name}${TPL.grade ? " " + TPL.grade : ""}`;
 }
 ["on1", "on2", "on3", "n1", "n2", "n3", "pt1", "pt3", "on4", "n4", "pt4", "sbdN", "madeN", "fullSheet"].forEach(id => $("#" + id).addEventListener("input", renderTpl));
 $("#sheetBtn").onclick = () => {
   const d = sheetDims(), s = SUBJECTS.find(x => x.code === TPL.code);
   const q = new URLSearchParams({n1: d[0], n2: d[1], n3: d[2], form: TPL.form, sbd: $("#sbdN").value, made: $("#madeN").value,
-    copies: $("#sh_copies").value, school: $("#sh_school").value, subtitle: $("#sh_sub").value, subject: s.code === "custom" ? "" : s.name});
+    copies: $("#sh_copies").value, school: $("#sh_school").value, subtitle: $("#sh_sub").value, subject: s.code === "custom" ? "" : s.name, grade: TPL.grade || ""});
   window.open("/api/sheet.pdf?" + q);
 };
 $("#tplBtn").onclick = () => {

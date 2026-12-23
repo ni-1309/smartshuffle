@@ -205,9 +205,10 @@ def _ascii(s: str) -> str:
 @app.get("/api/sheet.pdf")
 def sheet_pdf(copies: int = 1, school: str = "", subtitle: str = "", subject: str = "",
               n1: int = 40, n2: int = 8, n3: int = 6, form: str = "ck", sbd: int = 0, made: int = 0,
-              download: bool = False):
+              download: bool = False, grade: str = ""):
     """Phiếu tô trắc nghiệm: loại kiểm tra (tn|ck|gk|tx), số câu từng phần, số chữ số SBD/mã đề."""
-    from smartshuffle.sheet import FORMS
+    from smartshuffle.sheet import FORMS, subject_with_grade
+    subject = subject_with_grade(subject[:56], grade)
     d = _dims(n1, n2, n3)
     form = form if form in FORMS else "ck"
     ids = (sbd or FORMS[form]["sbd"], made or FORMS[form]["made"])
@@ -396,6 +397,7 @@ async def generate(
     department: str = Form("SỞ GIÁO DỤC VÀ ĐÀO TẠO"), school: str = Form("TRƯỜNG THPT"),
     exam_title: str = Form("KỲ THI THỬ TỐT NGHIỆP THPT"), school_year: str = Form(""),
     subject_name: str = Form(""), minutes: int = Form(0), official: str = Form("false"),
+    grade: str = Form(""),
     ws: Workspace = Depends(workspace),
 ):
     if not 1 <= n_versions <= 50:
@@ -416,7 +418,7 @@ async def generate(
     if not ws.upload_exists(token):
         raise HTTPException(400, "File đã hết hạn, hãy tải lên lại")
     try:
-        return service.generate(ws, token, subject, opts, info_, _bool(with_solutions), title)
+        return service.generate(ws, token, subject, opts, info_, _bool(with_solutions), title, grade)
     except Exception as e:  # noqa: BLE001
         import traceback
         traceback.print_exc()
